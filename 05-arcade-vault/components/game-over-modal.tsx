@@ -1,30 +1,25 @@
 "use client";
-
 import { useEffect, useRef, useState } from "react";
 import { formatScore } from "@/lib/scores";
-
 const SAVED_MESSAGE = "PUNTUACIÓN GUARDADA";
 const TYPE_INTERVAL_MS = 65;
-
 type Props = {
   score: number;
-  /** Texto bajo el botón de guardar (cuenta o invitado). */
-  saveNote: string;
-  onSave: () => void;
   onReplay: () => void;
   onExit: () => void;
-};
-
+} & (
+  | { saveMode: "automatic" }
+  | { saveMode: "manual"; saveNote: string; onSave: () => void }
+);
 /** Modal FIN DEL JUEGO: puntuación final, guardado con efecto de tecleo, rejugar y volver. */
-export function GameOverModal({ score, saveNote, onSave, onReplay, onExit }: Props) {
+export function GameOverModal(props: Props) {
+  const { score, onReplay, onExit, saveMode } = props;
   const [saved, setSaved] = useState(false);
   const [typed, setTyped] = useState("");
   const firstAction = useRef<HTMLButtonElement>(null);
-
   useEffect(() => {
     firstAction.current?.focus();
   }, []);
-
   // Tecleo letra a letra de «PUNTUACIÓN GUARDADA» tras guardar.
   useEffect(() => {
     if (!saved) return;
@@ -36,12 +31,11 @@ export function GameOverModal({ score, saveNote, onSave, onReplay, onExit }: Pro
     }, TYPE_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [saved]);
-
   const handleSave = () => {
-    onSave();
+    if (props.saveMode !== "manual") return;
+    props.onSave();
     setSaved(true);
   };
-
   return (
     <div className="fixed inset-0 z-80 grid animate-[fade_0.25s] place-items-center bg-bg/90 p-5">
       <div
@@ -56,13 +50,19 @@ export function GameOverModal({ score, saveNote, onSave, onReplay, onExit }: Pro
         >
           FIN DEL JUEGO
         </h2>
-
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-bold tracking-[1px] text-dim">PUNTUACIÓN FINAL</span>
-          <span className="font-arcade text-3xl text-yellow [text-shadow:0_0_14px_#f5ff00]">{formatScore(score)}</span>
+          <span className="text-xs font-bold tracking-[1px] text-dim">
+            PUNTUACIÓN FINAL
+          </span>
+          <span className="font-arcade text-3xl text-yellow [text-shadow:0_0_14px_#f5ff00]">
+            {formatScore(score)}
+          </span>
         </div>
-
-        {saved ? (
+        {saveMode === "automatic" ? (
+          <span role="status" className="font-arcade text-xs text-green">
+            PUNTUACIÓN REGISTRADA EN ESTE DISPOSITIVO
+          </span>
+        ) : saved ? (
           <>
             <span role="status" className="sr-only">
               {SAVED_MESSAGE}
@@ -72,7 +72,9 @@ export function GameOverModal({ score, saveNote, onSave, onReplay, onExit }: Pro
               className="min-h-5 font-arcade text-xs text-green [text-shadow:0_0_10px_#39ff88]"
             >
               {typed}
-              <span className="animate-[blink_0.6s_steps(1)_infinite] motion-reduce:animate-none">_</span>
+              <span className="animate-[blink_0.6s_steps(1)_infinite] motion-reduce:animate-none">
+                _
+              </span>
             </span>
           </>
         ) : (
@@ -85,12 +87,12 @@ export function GameOverModal({ score, saveNote, onSave, onReplay, onExit }: Pro
             >
               GUARDAR PUNTUACIÓN
             </button>
-            <span className="text-[13px] text-dim">{saveNote}</span>
+            <span className="text-[13px] text-dim">{props.saveNote}</span>
           </>
         )}
-
         <div className="flex w-full flex-wrap gap-3">
           <button
+            ref={saveMode === "automatic" ? firstAction : undefined}
             type="button"
             onClick={onReplay}
             className="flex-[1_1_150px] cursor-pointer border-2 border-cyan bg-transparent px-2.5 py-3.5 font-arcade text-[9px] text-cyan hover:bg-cyan hover:text-bg active:translate-y-0.5 active:scale-95"

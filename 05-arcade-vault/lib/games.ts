@@ -1,7 +1,7 @@
-export type GameCategory = "Bloques" | "Clásico" | "Puzle" | "Laberinto" | "Disparos";
-
-export type GameId = "arkanoid" | "snake" | "tetris" | "pacman" | "invaders" | "asteroids";
-
+export type GameCategory =
+  "Bloques" | "Clásico" | "Puzle" | "Laberinto" | "Disparos";
+export type GameId =
+  "arkanoid" | "snake" | "tetris" | "pacman" | "invaders" | "asteroids";
 export type Game = {
   id: GameId;
   title: string;
@@ -16,11 +16,9 @@ export type Game = {
   longDescription: string;
   controls: string;
 };
-
 const CYAN = "#00f5ff";
 const MAGENTA = "#ff006e";
 const YELLOW = "#f5ff00";
-
 export const GAMES: readonly Game[] = [
   {
     id: "arkanoid",
@@ -32,7 +30,8 @@ export const GAMES: readonly Game[] = [
     description: "Destruye cada ladrillo con tu nave y una bola de energía.",
     longDescription:
       "Controla la nave Vaus y rebota la bola de energía contra el muro de ladrillos. Cada nivel acelera el ritmo y reduce tu margen de error. Rompe todos los bloques sin dejar caer la bola.",
-    controls: "Ratón, toque o ← → para mover · Espacio o clic para lanzar · P para pausar",
+    controls:
+      "Ratón, toque o ← → para mover · Espacio o clic para lanzar · P para pausar",
   },
   {
     id: "snake",
@@ -91,11 +90,11 @@ export const GAMES: readonly Game[] = [
     glyph: "◇ △",
     description: "Pilota tu nave y pulveriza rocas en el espacio profundo.",
     longDescription:
-      "Gira, acelera y dispara para fragmentar los asteroides en piezas cada vez más pequeñas. La inercia no perdona: controla el empuje. Usa el hiperespacio solo como último recurso.",
-    controls: "← → para girar · ↑ para acelerar · Espacio para disparar",
+      "Gira, acelera y dispara para fragmentar los asteroides. Recoge potenciadores para conseguir disparo triple, un escudo temporal o una vida extra.",
+    controls:
+      "← → para girar · ↑ para acelerar · Espacio para disparar · Botones en pantalla para jugar con el tacto",
   },
 ];
-
 export const CATEGORIES: readonly ("Todos" | GameCategory)[] = [
   "Todos",
   "Bloques",
@@ -104,11 +103,9 @@ export const CATEGORIES: readonly ("Todos" | GameCategory)[] = [
   "Laberinto",
   "Disparos",
 ];
-
 export function getGame(id: string): Game | undefined {
   return GAMES.find((g) => g.id === id);
 }
-
 /** Número de cartucho con 2 dígitos según su posición en el catálogo ("01"…"06"). */
 export function gameNumber(game: Game): string {
   return String(GAMES.indexOf(game) + 1).padStart(2, "0");
