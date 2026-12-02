@@ -1,12 +1,14 @@
 "use client";
-
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import { logout } from "@/app/(portal)/acceso/actions";
 import { useSession } from "@/components/session-provider";
-
-type Section = { href: string; label: string; isActive: (pathname: string) => boolean };
-
+type Section = {
+  href: string;
+  label: string;
+  isActive: (pathname: string) => boolean;
+};
 const SECTIONS: Section[] = [
   { href: "/", label: "Inicio", isActive: (p) => p === "/" },
   {
@@ -26,13 +28,10 @@ const SECTIONS: Section[] = [
     isActive: (p) => p.startsWith("/sobre-nosotros"),
   },
 ];
-
 const loginButton =
   "cursor-pointer border-2 border-magenta bg-transparent font-arcade text-[10px] text-magenta hover:bg-magenta hover:text-bg active:translate-y-0.5 active:scale-95";
-
 const logoutButton =
   "cursor-pointer border border-faint bg-transparent text-muted hover:border-magenta hover:text-magenta";
-
 function Avatar({ name, size }: { name: string; size: "sm" | "md" }) {
   return (
     <span
@@ -45,16 +44,16 @@ function Avatar({ name, size }: { name: string; size: "sm" | "md" }) {
     </span>
   );
 }
-
 export function NavBar() {
   const pathname = usePathname();
-  const { user, logout } = useSession();
-
+  const router = useRouter();
+  const { user } = useSession();
+  const [logoutPending, startLogout] = useTransition();
+  const [logoutError, setLogoutError] = useState("");
   // El menú se abre «en» una ruta: al navegar a otra, queda cerrado sin efectos extra.
   const [menuOpenAt, setMenuOpenAt] = useState<string | null>(null);
   const menuOpen = menuOpenAt === pathname;
   const closeMenu = () => setMenuOpenAt(null);
-
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -63,12 +62,17 @@ export function NavBar() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
-
   const handleLogout = () => {
-    logout();
-    closeMenu();
+    setLogoutError("");
+    startLogout(async () => {
+      const error = await logout();
+      if (error) setLogoutError(error);
+      else {
+        closeMenu();
+        router.refresh();
+      }
+    });
   };
-
   return (
     <>
       <nav className="sticky top-0 z-50 border-b border-cyan/27 bg-bg/90 shadow-[0_4px_24px_#00f5ff14] backdrop-blur-sm">
@@ -79,7 +83,6 @@ export function NavBar() {
           >
             ARCADE VAULT
           </Link>
-
           {/* Escritorio (≥ 1040 px) */}
           <div className="hidden flex-1 gap-6 min-[1040px]:flex">
             {SECTIONS.map((s) => {
@@ -100,23 +103,29 @@ export function NavBar() {
               );
             })}
           </div>
-
           <div className="hidden min-[1040px]:block">
             {user ? (
               <div className="flex items-center gap-3">
                 <Avatar name={user.name} size="sm" />
                 <span className="font-bold text-text">{user.name}</span>
-                <button type="button" onClick={handleLogout} className={`${logoutButton} px-2.5 py-1.5 text-[13px]`}>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={logoutPending}
+                  className={`${logoutButton} px-2.5 py-1.5 text-[13px]`}
+                >
                   Salir
                 </button>
               </div>
             ) : (
-              <Link href="/acceso" className={`${loginButton} inline-block px-3.5 py-2.5 shadow-[0_0_10px_#ff006e55] hover:shadow-[0_0_20px_#ff006e]`}>
+              <Link
+                href="/acceso"
+                className={`${loginButton} inline-block px-3.5 py-2.5 shadow-[0_0_10px_#ff006e55] hover:shadow-[0_0_20px_#ff006e]`}
+              >
                 Iniciar Sesión
               </Link>
             )}
           </div>
-
           {/* Móvil (< 1040 px) */}
           <button
             type="button"
@@ -132,10 +141,18 @@ export function NavBar() {
           </button>
         </div>
       </nav>
-
+      {logoutError && !menuOpen && (
+        <p role="alert" className="px-5 text-magenta">
+          {logoutError}
+        </p>
+      )}
       {menuOpen && (
         <div className="min-[1040px]:hidden">
-          <div aria-hidden="true" onClick={closeMenu} className="fixed inset-0 z-70 animate-[fade_0.2s] bg-bg/80" />
+          <div
+            aria-hidden="true"
+            onClick={closeMenu}
+            className="fixed inset-0 z-70 animate-[fade_0.2s] bg-bg/80"
+          />
           <aside
             id="menu-movil"
             role="dialog"
@@ -152,7 +169,6 @@ export function NavBar() {
             >
               X
             </button>
-
             {SECTIONS.map((s) => {
               const active = s.isActive(pathname);
               return (
@@ -162,28 +178,42 @@ export function NavBar() {
                   onClick={closeMenu}
                   aria-current={active ? "page" : undefined}
                   className={`border-l-[3px] px-3.5 py-3 text-lg font-bold hover:text-yellow ${
-                    active ? "border-cyan text-cyan" : "border-transparent text-muted"
+                    active
+                      ? "border-cyan text-cyan"
+                      : "border-transparent text-muted"
                   }`}
                 >
                   {s.label}
                 </Link>
               );
             })}
-
             <div className="flex-1" />
-
             {user ? (
               <div className="flex items-center gap-3">
                 <Avatar name={user.name} size="md" />
                 <span className="flex-1 font-bold">{user.name}</span>
-                <button type="button" onClick={handleLogout} className={`${logoutButton} px-3 py-2.5`}>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={logoutPending}
+                  className={`${logoutButton} px-3 py-2.5`}
+                >
                   Salir
                 </button>
               </div>
             ) : (
-              <Link href="/acceso" onClick={closeMenu} className={`${loginButton} p-3.5 text-center`}>
+              <Link
+                href="/acceso"
+                onClick={closeMenu}
+                className={`${loginButton} p-3.5 text-center`}
+              >
                 Iniciar Sesión
               </Link>
+            )}
+            {logoutError && (
+              <p role="alert" className="text-magenta">
+                {logoutError}
+              </p>
             )}
           </aside>
         </div>
