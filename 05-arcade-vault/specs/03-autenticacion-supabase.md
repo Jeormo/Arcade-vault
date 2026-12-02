@@ -1,6 +1,6 @@
 # SPEC 03 — Autenticación con Supabase
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** SPEC 01
 > **Date:** 2026-12-01
 > **Objective:** Sustituir el acceso simulado de Arcade Vault por cuentas de Supabase Auth con correo, contraseña y recuperación por correo.
