@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { LiveScoreboard } from "@/components/live-scoreboard";
-import { GAMES } from "@/lib/games";
 
 export const metadata: Metadata = {
   title: "Arcade Vault · Inicio",
 };
 
 const PERKS = [
-  `Acceso a los ${GAMES.length} juegos del Vault`,
+  "Acceso al catálogo de juegos del Vault",
   "Partidas ilimitadas, sin anuncios",
   "Tus puntuaciones en el ranking global",
-  "Historial y mejores marcas por juego",
+  "Mejor marca registrada por juego",
   "Perfil de jugador con tu alias",
   "Nuevos cartuchos incluidos al llegar",
 ];
@@ -51,7 +51,9 @@ export default function HomePage() {
       </section>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] items-start gap-7">
-        <LiveScoreboard />
+        <Suspense fallback={<p role="status" className="text-muted">Cargando puntuaciones recientes…</p>}>
+          <LiveScoreboard />
+        </Suspense>
 
         <section aria-labelledby="precios" className="flex flex-col gap-4.5">
           <h2 id="precios" className="m-0 font-arcade text-[clamp(16px,2.4vw,22px)] leading-[1.4] font-normal text-ink [text-shadow:0_0_10px_#00f5ff]">
