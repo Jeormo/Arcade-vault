@@ -3,12 +3,23 @@ import { useEffect, useRef, useState } from "react";
 import { formatScore } from "@/lib/scores";
 const SAVED_MESSAGE = "PUNTUACIÓN GUARDADA";
 const TYPE_INTERVAL_MS = 65;
+export type PublicationState =
+  | { status: "saving" | "published" | "kept" }
+  | { status: "error"; message: string };
+
+const publicationMessages = {
+  saving: "Publicando puntuación…",
+  published: "Puntuación publicada en el ranking.",
+  kept: "Se conserva tu mejor marca anterior.",
+};
+
 type Props = {
   score: number;
   onReplay: () => void;
   onExit: () => void;
 } & (
   | { saveMode: "automatic" }
+  | { saveMode: "publish"; publication: PublicationState; onRetry: () => void }
   | { saveMode: "manual"; saveNote: string; onSave: () => void }
 );
 /** Modal FIN DEL JUEGO: puntuación final, guardado con efecto de tecleo, rejugar y volver. */
@@ -58,7 +69,26 @@ export function GameOverModal(props: Props) {
             {formatScore(score)}
           </span>
         </div>
-        {saveMode === "automatic" ? (
+        {saveMode === "publish" ? (
+          props.publication.status === "error" ? (
+            <>
+              <p role="alert" className="m-0 text-sm text-magenta">
+                {props.publication.message}
+              </p>
+              <button
+                type="button"
+                onClick={props.onRetry}
+                className="w-full cursor-pointer border-2 border-yellow p-4 font-arcade text-[11px] text-yellow hover:bg-yellow hover:text-bg"
+              >
+                REINTENTAR PUBLICACIÓN
+              </button>
+            </>
+          ) : (
+            <p role="status" className="m-0 text-sm text-green">
+              {publicationMessages[props.publication.status]}
+            </p>
+          )
+        ) : saveMode === "automatic" ? (
           <span role="status" className="font-arcade text-xs text-green">
             PUNTUACIÓN REGISTRADA EN ESTE DISPOSITIVO
           </span>
@@ -92,7 +122,7 @@ export function GameOverModal(props: Props) {
         )}
         <div className="flex w-full flex-wrap gap-3">
           <button
-            ref={saveMode === "automatic" ? firstAction : undefined}
+            ref={saveMode === "manual" ? undefined : firstAction}
             type="button"
             onClick={onReplay}
             className="flex-[1_1_150px] cursor-pointer border-2 border-cyan bg-transparent px-2.5 py-3.5 font-arcade text-[9px] text-cyan hover:bg-cyan hover:text-bg active:translate-y-0.5 active:scale-95"

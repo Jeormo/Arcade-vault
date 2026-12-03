@@ -2,11 +2,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AsteroidsCanvas } from "@/components/asteroids-canvas";
-import { GameOverModal } from "@/components/game-over-modal";
+import { FoundryCanvas } from "@/components/foundry-canvas";
+import { GameOverModal, type PublicationState } from "@/components/game-over-modal";
 import { gameVars } from "@/components/game-style";
+import { publishGameScore } from "@/app/(player)/juegos/[id]/jugar/actions";
 import { useSession } from "@/components/session-provider";
-import { getGame, type GameId } from "@/lib/games";
+import { hasPlayableEngine, type Game } from "@/lib/games";
 import { ASTEROIDS_START, type AsteroidsStats } from "@/lib/games/asteroids";
+import { FOUNDRY_START, type FoundryStats } from "@/lib/games/foundry";
 import { formatRank, formatScore } from "@/lib/scores";
 const LOADING_MS = 1100;
 const ASTEROIDS_LOADING_MS = 2000;
@@ -41,17 +44,21 @@ function HudStat({
     </span>
   );
 }
-export function PlayerFrame({ gameId }: { gameId: GameId }) {
-  const game = getGame(gameId)!;
-  const isAsteroids = gameId === "asteroids";
+export function PlayerFrame({ game }: { game: Game }) {
+  const isAsteroids = game.id === "asteroids";
+  const isFoundry = game.id === "tetris";
+  const isPlayable = hasPlayableEngine(game.id);
+  const initialStats = isFoundry ? FOUNDRY_START : ASTEROIDS_START;
   const router = useRouter();
   const { user, playerName, saveScore } = useSession();
   // Cada «JUGAR DE NUEVO» incrementa run y reinicia la carga.
   const [run, setRun] = useState(0);
   const [loading, setLoading] = useState(true);
   const [paused, setPaused] = useState(false);
-  const [stats, setStats] = useState<AsteroidsStats>(ASTEROIDS_START);
+  const [stats, setStats] = useState<AsteroidsStats | FoundryStats>(initialStats);
   const [finalScore, setFinalScore] = useState<number | null>(null);
+  const [publication, setPublication] = useState<PublicationState | null>(null);
+  const activePublication = useRef<symbol | null>(null);
   const runClosed = useRef(false);
   const over = finalScore !== null;
   const canPause = !loading && !over;
@@ -74,20 +81,43 @@ export function PlayerFrame({ gameId }: { gameId: GameId }) {
   }, [canPause]);
   const exit = () => {
     runClosed.current = true;
+    activePublication.current = null;
     router.push("/biblioteca");
   };
   const replay = () => {
     runClosed.current = false;
+    activePublication.current = null;
+    setPublication(null);
     setFinalScore(null);
     setPaused(false);
-    setStats(ASTEROIDS_START);
+    setStats(initialStats);
     setLoading(true);
     setRun((r) => r + 1);
   };
-  const finishAsteroids = (score: number) => {
+  const publish = async (score: number) => {
+    if (activePublication.current) return;
+    const request = Symbol();
+    activePublication.current = request;
+    setPublication({ status: "saving" });
+    let result: PublicationState;
+    try {
+      result = await publishGameScore(game.id, score);
+    } catch {
+      result = { status: "error", message: "No se pudo publicar la puntuación. Inténtalo de nuevo." };
+    }
+    if (activePublication.current === request) {
+      activePublication.current = null;
+      setPublication(result);
+    }
+  };
+  const finishGame = (score: number) => {
     if (runClosed.current) return;
     runClosed.current = true;
-    saveScore("asteroids", score);
+    if (user) {
+      void publish(score);
+    } else {
+      saveScore(game.id, score);
+    }
     setFinalScore(score);
   };
   const simulateEnd = () => {
@@ -111,8 +141,8 @@ export function PlayerFrame({ gameId }: { gameId: GameId }) {
             className="text-yellow"
           />
           <HudStat
-            label="VIDAS"
-            value={"♥".repeat(stats.lives) || "—"}
+            label={isFoundry ? "FILAS" : "VIDAS"}
+            value={"lines" in stats ? formatRank(stats.lines) : "♥".repeat(stats.lives) || "—"}
             className="text-magenta"
           />
           <HudStat
@@ -143,15 +173,19 @@ export function PlayerFrame({ gameId }: { gameId: GameId }) {
       </div>
       {/* Carcasa CRT */}
       <div className="rounded-[34px] bg-[linear-gradient(160deg,#26262f,#121218_55%,#0b0b10)] p-[clamp(14px,3vw,34px)] shadow-[0_30px_80px_#000c,inset_0_2px_0_#ffffff14,inset_0_-6px_18px_#0009,0_0_0_2px_#1d1d26]">
-        <div className="relative aspect-4/3 overflow-hidden rounded-[22px/26px] bg-screen shadow-[inset_0_0_50px_#000,0_0_30px_var(--game-faint)]">
-          {isAsteroids ? (
+        <div className={`relative overflow-hidden rounded-[22px/26px] bg-screen shadow-[inset_0_0_50px_#000,0_0_30px_var(--game-faint)] ${isFoundry ? "min-h-[min(440px,115vw)] sm:aspect-4/3 sm:min-h-0" : "aspect-4/3"}`}>
+          {isFoundry ? (
+            !loading && (
+              <FoundryCanvas key={run} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
+            )
+          ) : isAsteroids ? (
             !loading && (
               <AsteroidsCanvas
                 key={run}
                 paused={paused}
                 finished={over}
                 onStats={setStats}
-                onGameOver={finishAsteroids}
+                onGameOver={finishGame}
               />
             )
           ) : (
@@ -196,7 +230,7 @@ export function PlayerFrame({ gameId }: { gameId: GameId }) {
                 ))}
               </div>
               <span className="font-arcade text-[11px] text-cyan">
-                {isAsteroids ? "CARGANDO PARTIDA…" : "CARGANDO CARTUCHO…"}
+                {isPlayable ? "CARGANDO PARTIDA…" : "CARGANDO CARTUCHO…"}
               </span>
             </div>
           )}
@@ -223,13 +257,17 @@ export function PlayerFrame({ gameId }: { gameId: GameId }) {
       {finalScore !== null && (
         <GameOverModal
           score={finalScore}
-          {...(isAsteroids
-            ? { saveMode: "automatic" as const }
+          {...(isPlayable
+            ? publication
+              ? {
+                  saveMode: "publish" as const,
+                  publication,
+                  onRetry: () => void publish(finalScore),
+                }
+              : { saveMode: "automatic" as const }
             : {
                 saveMode: "manual" as const,
-                saveNote: user
-                  ? "Se registrará en el ranking con tu cuenta."
-                  : "Como invitado, se guarda solo en este dispositivo.",
+                saveNote: "Esta puntuación se guarda en este dispositivo.",
                 onSave: () => saveScore(game.id, finalScore),
               })}
           onReplay={replay}

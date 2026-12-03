@@ -3,19 +3,18 @@
 import { useState } from "react";
 import { GameCard } from "@/components/game-card";
 import { useSession } from "@/components/session-provider";
-import { CATEGORIES, GAMES } from "@/lib/games";
+import type { Game } from "@/lib/games";
 import { topScores } from "@/lib/scores";
 
-type Category = (typeof CATEGORIES)[number];
-
 /** Búsqueda por nombre o categoría, chips de categoría y rejilla de cartuchos. */
-export function Library() {
+export function Library({ catalog }: { catalog: readonly Game[] }) {
   const { localScores } = useSession();
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<Category>("Todos");
+  const [category, setCategory] = useState("Todos");
+  const categories = ["Todos", ...new Set(catalog.map((game) => game.category))];
 
   const q = query.trim().toLowerCase();
-  const games = GAMES.filter(
+  const games = catalog.filter(
     (g) =>
       (category === "Todos" || g.category === category) &&
       (!q || g.title.toLowerCase().includes(q) || g.category.toLowerCase().includes(q)),
@@ -39,7 +38,7 @@ export function Library() {
         </label>
 
         <div role="group" aria-label="Filtrar por categoría" className="flex flex-wrap gap-2">
-          {CATEGORIES.map((c) => {
+          {categories.map((c) => {
             const active = c === category;
             return (
               <button
@@ -61,7 +60,9 @@ export function Library() {
       {games.length === 0 ? (
         <div role="status" className="flex flex-col gap-3 py-12">
           <p className="m-0 font-arcade text-sm text-magenta">SIN RESULTADOS</p>
-          <p className="m-0 text-muted">Ningún cartucho coincide con «{query}». Prueba con otro nombre.</p>
+          <p className="m-0 text-muted">
+            {q ? `Ningún cartucho coincide con «${query}».` : "No hay juegos disponibles."}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-7">

@@ -1,18 +1,27 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { gameVars } from "@/components/game-style";
 import { PlayingAs } from "@/components/playing-as";
 import { ScoreTableCompact } from "@/components/score-table-compact";
-import { GAMES, gameNumber, getGame } from "@/lib/games";
+import { gameNumber } from "@/lib/games";
+import { findGame } from "@/lib/supabase/games";
 
-export function generateStaticParams() {
-  return GAMES.map((g) => ({ id: g.id }));
+export default function GameDetailPage({ params }: PageProps<"/juegos/[id]">) {
+  return (
+    <Suspense fallback={<p role="status" className="p-5">Cargando juego…</p>}>
+      <GameDetail params={params} />
+    </Suspense>
+  );
 }
 
-export default async function GameDetailPage({ params }: PageProps<"/juegos/[id]">) {
+async function GameDetail({ params }: Pick<PageProps<"/juegos/[id]">, "params">) {
   const { id } = await params;
-  const game = getGame(id);
-  if (!game) notFound();
+  const game = await findGame(id);
+  if (game === null) notFound();
+  if (!game) {
+    return <p role="alert" className="p-5">No se pudo cargar el juego. Recarga la página para reintentar.</p>;
+  }
 
   return (
     <main
@@ -55,7 +64,9 @@ export default async function GameDetailPage({ params }: PageProps<"/juegos/[id]
           </div>
         </section>
 
-        <ScoreTableCompact gameId={game.id} />
+        <Suspense fallback={<p role="status" className="text-muted">Cargando ranking…</p>}>
+          <ScoreTableCompact gameId={game.id} />
+        </Suspense>
       </div>
     </main>
   );

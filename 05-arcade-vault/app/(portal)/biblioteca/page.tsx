@@ -1,4 +1,12 @@
+import { Suspense } from "react";
 import { Library } from "@/components/library";
+import { listGames } from "@/lib/supabase/games";
+
+async function LibraryCatalog() {
+  const catalog = await listGames();
+  if (!catalog) return <p role="alert">No se pudo cargar el catálogo. Recarga la página para reintentar.</p>;
+  return <Library catalog={catalog} />;
+}
 
 export default function LibraryPage() {
   return (
@@ -11,7 +19,9 @@ export default function LibraryPage() {
           INSERTA UNA MONEDA PARA JUGAR
         </p>
       </header>
-      <Library />
+      <Suspense fallback={<p role="status">Cargando catálogo…</p>}>
+        <LibraryCatalog />
+      </Suspense>
     </main>
   );
 }
