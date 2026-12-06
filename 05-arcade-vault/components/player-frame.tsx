@@ -3,6 +3,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AsteroidsCanvas } from "@/components/asteroids-canvas";
 import { FoundryCanvas } from "@/components/foundry-canvas";
+import { ReboteCanvas } from "@/components/rebote-canvas";
+import { SnakeCanvas } from "@/components/snake-canvas";
 import { GameOverModal, type PublicationState } from "@/components/game-over-modal";
 import { gameVars } from "@/components/game-style";
 import { publishGameScore } from "@/app/(player)/juegos/[id]/jugar/actions";
@@ -10,6 +12,8 @@ import { useSession } from "@/components/session-provider";
 import { hasPlayableEngine, type Game } from "@/lib/games";
 import { ASTEROIDS_START, type AsteroidsStats } from "@/lib/games/asteroids";
 import { FOUNDRY_START, type FoundryStats } from "@/lib/games/foundry";
+import { REBOTE_START } from "@/lib/games/rebote";
+import { SNAKE_START, type SnakeStats } from "@/lib/games/snake";
 import { formatRank, formatScore } from "@/lib/scores";
 const LOADING_MS = 1100;
 const ASTEROIDS_LOADING_MS = 2000;
@@ -47,21 +51,27 @@ function HudStat({
 export function PlayerFrame({ game }: { game: Game }) {
   const isAsteroids = game.id === "asteroids";
   const isFoundry = game.id === "tetris";
+  const isRebote = game.id === "arkanoid";
+  const isSnake = game.id === "snake";
   const isPlayable = hasPlayableEngine(game.id);
-  const initialStats = isFoundry ? FOUNDRY_START : ASTEROIDS_START;
+  const initialStats = isFoundry ? FOUNDRY_START : isRebote ? REBOTE_START : isSnake ? SNAKE_START : ASTEROIDS_START;
   const router = useRouter();
   const { user, playerName, saveScore } = useSession();
   // Cada «JUGAR DE NUEVO» incrementa run y reinicia la carga.
   const [run, setRun] = useState(0);
   const [loading, setLoading] = useState(true);
   const [paused, setPaused] = useState(false);
-  const [stats, setStats] = useState<AsteroidsStats | FoundryStats>(initialStats);
+  const [stats, setStats] = useState<AsteroidsStats | FoundryStats | SnakeStats>(initialStats);
   const [finalScore, setFinalScore] = useState<number | null>(null);
   const [publication, setPublication] = useState<PublicationState | null>(null);
   const activePublication = useRef<symbol | null>(null);
   const runClosed = useRef(false);
   const over = finalScore !== null;
   const canPause = !loading && !over;
+  const screenAspect = isSnake
+    ? loading ? "aspect-square" : ""
+    : isFoundry ? "min-h-[min(440px,115vw)] sm:aspect-4/3 sm:min-h-0" : "aspect-4/3";
+  const screenOverlay = isSnake ? "absolute inset-x-0 top-0 aspect-square" : "absolute inset-0";
   useEffect(() => {
     const timer = window.setTimeout(
       () => setLoading(false),
@@ -127,7 +137,7 @@ export function PlayerFrame({ game }: { game: Game }) {
   return (
     <main
       style={gameVars(game)}
-      className="mx-auto flex max-w-250 animate-fade flex-col gap-4.5 px-4 pt-5 pb-12"
+      className={`mx-auto flex animate-fade flex-col gap-4.5 px-4 pt-5 pb-12 ${isSnake ? "max-w-170" : "max-w-250"}`}
     >
       {/* HUD */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-2 border-cyan/33 bg-bg/87 px-4 py-3">
@@ -141,8 +151,8 @@ export function PlayerFrame({ game }: { game: Game }) {
             className="text-yellow"
           />
           <HudStat
-            label={isFoundry ? "FILAS" : "VIDAS"}
-            value={"lines" in stats ? formatRank(stats.lines) : "♥".repeat(stats.lives) || "—"}
+            label={isFoundry ? "FILAS" : isSnake ? "LONGITUD" : "VIDAS"}
+            value={"lines" in stats ? formatRank(stats.lines) : "length" in stats ? formatRank(stats.length) : "♥".repeat(stats.lives) || "—"}
             className="text-magenta"
           />
           <HudStat
@@ -173,7 +183,7 @@ export function PlayerFrame({ game }: { game: Game }) {
       </div>
       {/* Carcasa CRT */}
       <div className="rounded-[34px] bg-[linear-gradient(160deg,#26262f,#121218_55%,#0b0b10)] p-[clamp(14px,3vw,34px)] shadow-[0_30px_80px_#000c,inset_0_2px_0_#ffffff14,inset_0_-6px_18px_#0009,0_0_0_2px_#1d1d26]">
-        <div className={`relative overflow-hidden rounded-[22px/26px] bg-screen shadow-[inset_0_0_50px_#000,0_0_30px_var(--game-faint)] ${isFoundry ? "min-h-[min(440px,115vw)] sm:aspect-4/3 sm:min-h-0" : "aspect-4/3"}`}>
+        <div className={`relative overflow-hidden rounded-[22px/26px] bg-screen shadow-[inset_0_0_50px_#000,0_0_30px_var(--game-faint)] ${screenAspect}`}>
           {isFoundry ? (
             !loading && (
               <FoundryCanvas key={run} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
@@ -187,6 +197,14 @@ export function PlayerFrame({ game }: { game: Game }) {
                 onStats={setStats}
                 onGameOver={finishGame}
               />
+            )
+          ) : isRebote ? (
+            !loading && (
+              <ReboteCanvas key={run} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
+            )
+          ) : isSnake ? (
+            !loading && (
+              <SnakeCanvas key={run} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
             )
           ) : (
             <>
@@ -213,8 +231,8 @@ export function PlayerFrame({ game }: { game: Game }) {
             </>
           )}
           {/* Viñeta, scanlines y reflejo del cristal */}
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_58%,#0008_100%),repeating-linear-gradient(0deg,#0000004d_0_1px,transparent_1px_3px)]" />
-          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,#ffffff10,transparent_35%)]" />
+          <div className={`pointer-events-none ${screenOverlay} bg-[radial-gradient(ellipse_at_center,transparent_58%,#0008_100%),repeating-linear-gradient(0deg,#0000004d_0_1px,transparent_1px_3px)]`} />
+          <div className={`pointer-events-none ${screenOverlay} bg-[linear-gradient(115deg,#ffffff10,transparent_35%)]`} />
           {loading && (
             <div
               role="status"
@@ -235,7 +253,7 @@ export function PlayerFrame({ game }: { game: Game }) {
             </div>
           )}
           {paused && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-screen/80">
+            <div className={`${screenOverlay} flex flex-col items-center justify-center gap-4 bg-screen/80`}>
               <span className="animate-[blink_1s_steps(1)_infinite] font-arcade motion-reduce:animate-none text-[28px] text-yellow [text-shadow:0_0_14px_#f5ff00]">
                 PAUSA
               </span>

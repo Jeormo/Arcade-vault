@@ -12,7 +12,13 @@ Trabaja desde la raíz de la app, donde están `package.json` y `specs/`. Lee [S
 Cuando el usuario pida crear, adaptar o integrar un juego y todavía no exista una especificación para ese trabajo, empieza por definirla. Localiza `$spec` en el catálogo de habilidades y lee su `SKILL.md` y su `template.md` antes de redactar. Usa las specs 04 y 05 como referencias técnicas para la integración y los criterios de aceptación.
 
 1. Revisa el proyecto y el origen del juego. Antes de redactar, presenta al usuario preguntas de selección simple sobre decisiones que cambien la especificación, como alcance, reglas, controles, puntuación o guardado. Omite lo que el usuario ya confirmó o puedas resolver leyendo el proyecto.
-2. Ofrece de dos a cuatro opciones excluyentes por pregunta y marca la recomendada. Usa la herramienta de selección del entorno si está disponible. Si no lo está, presenta las opciones numeradas en el chat y pide una respuesta por pregunta. Respeta el límite de preguntas y opciones de la herramienta y espera las respuestas antes de redactar.
+2. Usa la herramienta nativa de selección siempre para hacer mas intuitiva y facil las respuestas del usuario. Envía las decisiones juntas dentro del límite de la herramienta. Para cada tarjeta usa un encabezado breve, una pregunta directa y opciones excluyentes de una sola selección. Pon primero la recomendada y usa etiquetas cortas. Coloca los detalles de cada opción en su descripción. Si solo hay chat de texto, usa una pregunta breve con opciones A, B, C y sus detalles debajo. Espera las respuestas antes de redactar.
+
+   Ejemplos de etiquetas para una integración de bloques:
+
+   - **Partida** · «¿Qué formato tendrá la partida?» · «Campaña» o «Modo infinito». Describe los niveles o la dificultad, las vidas y la puntuación debajo de cada etiqueta.
+   - **Control táctil** · «¿Cómo se moverá la pala en móvil?» · «Arrastrar» o «Botones». Describe el gesto o los botones disponibles.
+   - **Práctica** · «¿Quieres un modo de práctica?» · «Solo ranking» o «Con práctica». Describe si habrá selector de nivel y cuándo se guarda la marca.
 3. Cuando el alcance esté definido, sigue `$spec` para escribir el borrador completo en el siguiente `specs/NN-slug.md`. Verifica que el archivo exista y comparte su ruta. La fase de especificación termina con el borrador guardado para revisión. Continúa con la implementación cuando la especificación esté aprobada y el usuario la solicite.
 
 ## Origen del juego
