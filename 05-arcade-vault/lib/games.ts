@@ -3,7 +3,7 @@ export type GameCategory =
 export type GameId =
   "arkanoid" | "snake" | "tetris" | "pacman" | "invaders" | "asteroids";
 export function hasPlayableEngine(id: string): boolean {
-  return id === "asteroids" || id === "tetris";
+  return id === "asteroids" || id === "tetris" || id === "arkanoid" || id === "snake";
 }
 export type Game = {
   id: GameId;
