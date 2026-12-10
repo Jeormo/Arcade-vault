@@ -34,6 +34,8 @@ El catálogo procede de `public.games` mediante `lib/supabase/games.ts`. El ID e
 
 ## Skills y especificaciones
 
+- Para generar tres propuestas completas a partir de un tema, pide «Usa game-jam con el tema faros en la niebla». Delega al agente de Codex `game_jam`, que guarda los borradores en `specs/game-jam/<tema>/` para su revisión.
+- Para elegir el siguiente juego, pide «Usa game-planner para recomendar el próximo cartucho». Delega esa petición al agente de Codex `game_planner`. El agente consulta el inventario y guarda cada propuesta en `references/game-suggestions.md`. También puedes pedirle que revise o descarte una sugerencia anterior.
 - Usa `$spec` para acordar el alcance y redactar en español el siguiente `specs/NN-slug.md`. Usa `$spec-impl` cuando la especificación esté aprobada y se solicite implementarla. `specs/.spec-config.yml` activa la creación de la rama `spec-NN-slug`. El flujo prevé revisar el diff de cada paso y deja los commits al usuario.
 - Para crear, adaptar o integrar un juego, sigue la [skill local arcade-vault-games](.agents/skills/arcade-vault-games/SKILL.md). Si falta una spec, la skill guía las decisiones sobre reglas, controles y guardado. Para integrar el juego, cubre el ciclo de partida, el catálogo, la publicación y las pruebas con teclado y táctil.
 - Las specs 01 a 03 documentan el portal, el contacto y la autenticación. Las 04 y 05 describen la integración de Asteroids y el contrato de catálogo y ranking. Las 06 y 07 cubren Rebote y sus mejoras. La 08 cubre Snake. Consulta el código y las migraciones para conocer el comportamiento actual.

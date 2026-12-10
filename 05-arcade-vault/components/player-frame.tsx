@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { AsteroidsCanvas } from "@/components/asteroids-canvas";
 import { FoundryCanvas } from "@/components/foundry-canvas";
 import { ReboteCanvas } from "@/components/rebote-canvas";
+import { RailCanvas } from "@/components/cambio-de-agujas-canvas";
+import { RAIL_START, type RailStats } from "@/lib/games/cambio-de-agujas";
 import { SnakeCanvas } from "@/components/snake-canvas";
 import { GameOverModal, type PublicationState } from "@/components/game-over-modal";
 import { gameVars } from "@/components/game-style";
@@ -54,14 +56,15 @@ export function PlayerFrame({ game }: { game: Game }) {
   const isRebote = game.id === "arkanoid";
   const isSnake = game.id === "snake";
   const isPlayable = hasPlayableEngine(game.id);
-  const initialStats = isFoundry ? FOUNDRY_START : isRebote ? REBOTE_START : isSnake ? SNAKE_START : ASTEROIDS_START;
+  const isRail = game.id === "cambio-de-agujas";
+  const initialStats = isRail ? RAIL_START : isFoundry ? FOUNDRY_START : isRebote ? REBOTE_START : isSnake ? SNAKE_START : ASTEROIDS_START;
   const router = useRouter();
   const { user, playerName, saveScore } = useSession();
   // Cada «JUGAR DE NUEVO» incrementa run y reinicia la carga.
   const [run, setRun] = useState(0);
   const [loading, setLoading] = useState(true);
   const [paused, setPaused] = useState(false);
-  const [stats, setStats] = useState<AsteroidsStats | FoundryStats | SnakeStats>(initialStats);
+  const [stats, setStats] = useState<AsteroidsStats | FoundryStats | SnakeStats | RailStats>(initialStats);
   const [finalScore, setFinalScore] = useState<number | null>(null);
   const [publication, setPublication] = useState<PublicationState | null>(null);
   const activePublication = useRef<symbol | null>(null);
@@ -151,13 +154,13 @@ export function PlayerFrame({ game }: { game: Game }) {
             className="text-yellow"
           />
           <HudStat
-            label={isFoundry ? "FILAS" : isSnake ? "LONGITUD" : "VIDAS"}
-            value={"lines" in stats ? formatRank(stats.lines) : "length" in stats ? formatRank(stats.length) : "♥".repeat(stats.lives) || "—"}
+            label={isRail ? "LLEGADOS" : isFoundry ? "FILAS" : isSnake ? "LONGITUD" : "VIDAS"}
+            value={"arrived" in stats ? `${stats.arrived}/20` : "lines" in stats ? formatRank(stats.lines) : "length" in stats ? formatRank(stats.length) : "♥".repeat(stats.lives) || "—"}
             className="text-magenta"
           />
           <HudStat
-            label="NIVEL"
-            value={formatRank(stats.level)}
+            label={isRail ? "RACHA" : "NIVEL"}
+            value={formatRank("streak" in stats ? stats.streak : stats.level)}
             className="text-cyan"
           />
           <HudStat label="JUGADOR" value={playerName} className="text-ink" />
@@ -184,7 +187,9 @@ export function PlayerFrame({ game }: { game: Game }) {
       {/* Carcasa CRT */}
       <div className="rounded-[34px] bg-[linear-gradient(160deg,#26262f,#121218_55%,#0b0b10)] p-[clamp(14px,3vw,34px)] shadow-[0_30px_80px_#000c,inset_0_2px_0_#ffffff14,inset_0_-6px_18px_#0009,0_0_0_2px_#1d1d26]">
         <div className={`relative overflow-hidden rounded-[22px/26px] bg-screen shadow-[inset_0_0_50px_#000,0_0_30px_var(--game-faint)] ${screenAspect}`}>
-          {isFoundry ? (
+          {isRail ? (
+            !loading && <RailCanvas key={run} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
+          ) : isFoundry ? (
             !loading && (
               <FoundryCanvas key={run} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
             )
