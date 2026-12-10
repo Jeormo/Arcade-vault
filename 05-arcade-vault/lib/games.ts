@@ -1,9 +1,9 @@
 export type GameCategory =
   "Bloques" | "Clásico" | "Puzle" | "Laberinto" | "Disparos";
 export type GameId =
-  "arkanoid" | "snake" | "tetris" | "pacman" | "invaders" | "asteroids";
+  "arkanoid" | "snake" | "tetris" | "pacman" | "invaders" | "asteroids" | "cambio-de-agujas";
 export function hasPlayableEngine(id: string): boolean {
-  return id === "asteroids" || id === "tetris" || id === "arkanoid" || id === "snake";
+  return id === "cambio-de-agujas" || id === "asteroids" || id === "tetris" || id === "arkanoid" || id === "snake";
 }
 export type Game = {
   id: GameId;

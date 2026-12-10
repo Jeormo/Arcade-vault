@@ -28,6 +28,7 @@ const NAMES = [
  * Las fechas se crean en UTC para que no dependan de la zona horaria del entorno.
  */
 export function seedScores(id: GameId): ScoreEntry[] {
+  if (id === "cambio-de-agujas") return [];
   let s = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
   const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
   const top = 40000 + Math.floor(rnd() * 60000);
