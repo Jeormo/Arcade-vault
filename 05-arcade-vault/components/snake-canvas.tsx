@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { GameSkin } from "@/lib/game-skins";
 import {
   createSnakeGame,
   SNAKE_GRID,
@@ -27,50 +28,123 @@ const CONTROLS = [
   { key: "ArrowRight", symbol: "→", label: "Derecha", position: "row-start-2 col-start-3" },
 ] as const;
 
+const PALETTES = {
+  classic: {
+    board: "#091612",
+    checker: "#10241b",
+    head: "#b7ff82",
+    body: "#43dc81",
+    eyes: "#091612",
+    controls: "border-green/55 text-green hover:bg-green/15 active:bg-green/30",
+  },
+  neon: {
+    board: "#0d102b",
+    checker: "#171a3d",
+    head: "#9cfaff",
+    body: "#2363a2",
+    eyes: "#0d102b",
+    controls: "border-cyan/60 text-cyan hover:bg-cyan/15 active:bg-cyan/30",
+  },
+  retro: {
+    board: "#b7c677",
+    checker: "#a7b96b",
+    head: "#192819",
+    body: "#344e28",
+    eyes: "#d5e78a",
+    controls: "border-[#a7b96b]/65 text-[#d5e78a] hover:bg-[#a7b96b]/15 active:bg-[#a7b96b]/30",
+  },
+} as const;
+
+function drawFruit(
+  context: CanvasRenderingContext2D,
+  fruit: NonNullable<ReturnType<typeof createSnakeGame>["state"]["fruit"]>,
+  atlas: HTMLImageElement | null,
+  skin: GameSkin,
+) {
+  const x = fruit.x * CELL + CELL / 2;
+  const y = fruit.y * CELL + CELL / 2;
+  if (skin === "retro") {
+    // Sprite de cuatro niveles con tallo y dos píxeles de brillo.
+    context.fillStyle = "#263a21";
+    context.fillRect(x + 1, y - 10, 4, 5);
+    context.fillRect(x - 6, y - 6, 12, 3);
+    context.fillRect(x - 9, y - 3, 18, 9);
+    context.fillRect(x - 6, y + 6, 12, 3);
+    context.fillStyle = "#d5e78a";
+    context.fillRect(x - 6, y - 2, 3, 3);
+    context.fillRect(x - 3, y - 4, 2, 2);
+    return;
+  }
+
+  if (skin === "neon") {
+    context.save();
+    context.shadowColor = "#ff67e4";
+    context.shadowBlur = 5;
+    context.strokeStyle = "#ff9cec";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(x, y, 10, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+
+  if (atlas) {
+    const [sourceX, sourceWidth] = FRUIT_CROPS[fruit.kind];
+    const scale = (CELL - 4) / Math.max(sourceWidth, FRUIT_HEIGHT);
+    const width = sourceWidth * scale;
+    const height = FRUIT_HEIGHT * scale;
+    context.drawImage(atlas, sourceX, FRUIT_ROW, sourceWidth, FRUIT_HEIGHT, x - width / 2, y - height / 2, width, height);
+  } else {
+    context.fillStyle = skin === "neon" ? "#ff9cec" : "#ff805d";
+    context.beginPath();
+    context.arc(x, y, 8, 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
 function draw(
   context: CanvasRenderingContext2D,
   { body, direction, fruit }: ReturnType<typeof createSnakeGame>["state"],
   atlas: HTMLImageElement | null,
+  skin: GameSkin,
 ) {
-  context.fillStyle = "#091612";
+  const palette = PALETTES[skin];
+  context.fillStyle = palette.board;
   context.fillRect(0, 0, SIZE, SIZE);
-  context.fillStyle = "#10241b";
+  context.fillStyle = palette.checker;
   for (let y = 0; y < SNAKE_GRID; y++) {
     for (let x = y % 2; x < SNAKE_GRID; x += 2) {
       context.fillRect(x * CELL, y * CELL, CELL, CELL);
     }
   }
 
-  if (fruit) {
-    const [sourceX, sourceWidth] = FRUIT_CROPS[fruit.kind];
-    const x = fruit.x * CELL + CELL / 2;
-    const y = fruit.y * CELL + CELL / 2;
-    if (atlas) {
-      const scale = (CELL - 4) / Math.max(sourceWidth, FRUIT_HEIGHT);
-      const width = sourceWidth * scale;
-      const height = FRUIT_HEIGHT * scale;
-      context.drawImage(atlas, sourceX, FRUIT_ROW, sourceWidth, FRUIT_HEIGHT, x - width / 2, y - height / 2, width, height);
-    } else {
-      context.fillStyle = "#ff805d";
-      context.beginPath();
-      context.arc(x, y, 8, 0, Math.PI * 2);
-      context.fill();
-    }
-  }
+  if (fruit) drawFruit(context, fruit, atlas, skin);
 
   body.forEach(({ x, y }, index) => {
-    context.fillStyle = index === 0 ? "#b7ff82" : "#43dc81";
-    context.fillRect(x * CELL + 2, y * CELL + 2, CELL - 4, CELL - 4);
+    const left = x * CELL + 2;
+    const top = y * CELL + 2;
+    context.fillStyle = index === 0 ? palette.head : palette.body;
+    context.fillRect(left, top, CELL - 4, CELL - 4);
+    if (skin === "neon" && index > 0) {
+      context.strokeStyle = "#6edffd";
+      context.lineWidth = 2;
+      context.strokeRect(left + 1, top + 1, CELL - 6, CELL - 6);
+    }
+    if (skin === "retro" && index > 0) {
+      context.fillStyle = "#7a924e";
+      context.fillRect(left + 6, top + 6, 8, 8);
+    }
   });
   const x = body[0].x * CELL + CELL / 2 + direction.x * 4;
   const y = body[0].y * CELL + CELL / 2 + direction.y * 4;
-  context.fillStyle = "#091612";
+  context.fillStyle = palette.eyes;
   for (const side of [-1, 1]) {
     context.fillRect(x + side * direction.y * 4 - 1, y + side * direction.x * 4 - 1, 3, 3);
   }
 }
 
-export function SnakeCanvas({ paused, finished, onStats, onGameOver }: {
+export function SnakeCanvas({ skin, paused, finished, onStats, onGameOver }: {
+  skin: GameSkin;
   paused: boolean;
   finished: boolean;
   onStats: (stats: SnakeStats) => void;
@@ -80,9 +154,11 @@ export function SnakeCanvas({ paused, finished, onStats, onGameOver }: {
   const controlsRef = useRef<{
     turn: (direction: SnakeDirection) => void;
     setPaused: (paused: boolean) => void;
+    setSkin: (skin: GameSkin) => void;
   }>(null);
   const [started, setStarted] = useState(false);
   const reportGameOver = useEffectEvent(onGameOver);
+  const readSkin = useEffectEvent(() => skin);
 
   useEffect(() => {
     const context = canvasRef.current?.getContext("2d");
@@ -93,8 +169,9 @@ export function SnakeCanvas({ paused, finished, onStats, onGameOver }: {
     let atlas: HTMLImageElement | null = null;
     let timer: number | undefined;
     let isPaused = false;
+    let currentSkin = readSkin();
 
-    const render = () => draw(context, game.state, atlas);
+    const render = () => draw(context, game.state, atlas, currentSkin);
 
     function stop() {
       window.clearTimeout(timer);
@@ -127,6 +204,7 @@ export function SnakeCanvas({ paused, finished, onStats, onGameOver }: {
 
     function onKey(event: KeyboardEvent) {
       if (isPaused || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof HTMLSelectElement) return;
       const control = CONTROLS.find(({ key }) => key === event.key);
       if (!control) return;
       event.preventDefault();
@@ -144,6 +222,11 @@ export function SnakeCanvas({ paused, finished, onStats, onGameOver }: {
         isPaused = paused;
         if (paused) stop();
         else schedule();
+      },
+      setSkin(nextSkin) {
+        if (currentSkin === nextSkin) return;
+        currentSkin = nextSkin;
+        render();
       },
     };
 
@@ -167,6 +250,10 @@ export function SnakeCanvas({ paused, finished, onStats, onGameOver }: {
   }, [onStats]);
 
   useEffect(() => {
+    controlsRef.current?.setSkin(skin);
+  }, [skin]);
+
+  useEffect(() => {
     controlsRef.current?.setPaused(paused || finished);
   }, [paused, finished, onStats]);
 
@@ -188,7 +275,7 @@ export function SnakeCanvas({ paused, finished, onStats, onGameOver }: {
             aria-label={label}
             disabled={paused || finished}
             onClick={() => controlsRef.current?.turn(key)}
-            className={`size-11 touch-manipulation cursor-pointer rounded-md border border-green/55 bg-bg text-xl font-bold text-green hover:bg-green/15 active:bg-green/30 disabled:cursor-not-allowed disabled:opacity-50 ${position}`}
+            className={`size-11 touch-manipulation cursor-pointer rounded-md border bg-bg text-xl font-bold disabled:cursor-not-allowed disabled:opacity-50 ${PALETTES[skin].controls} ${position}`}
           >
             {symbol}
           </button>

@@ -1,3 +1,5 @@
+import type { GameSkin } from "@/lib/game-skins";
+
 export type AsteroidsAction = "left" | "right" | "thrust" | "fire";
 export type AsteroidsStats = { score: number; lives: number; level: number };
 type Position = { x: number; y: number };
@@ -22,6 +24,69 @@ const POWERUP_DROP_CHANCE = 0.15;
 const POWERUP_DURATION = 5;
 const POWERUP_TTL = 12;
 const TRIPLE_SPREAD = 0.18;
+type AsteroidsPalette = {
+  background: string;
+  ship: string;
+  shipFill: string | null;
+  flame: string;
+  rock: string;
+  rockFill: string | null;
+  rockDetail: string;
+  shot: string;
+  triple: string;
+  shield: string;
+  life: string;
+  glow: number;
+  lineWidth: number;
+};
+const PALETTES: Record<GameSkin, AsteroidsPalette> = {
+  classic: {
+    background: "#000",
+    ship: "#fff",
+    shipFill: null,
+    flame: "rgba(255, 130, 0, 0.85)",
+    rock: "#fff",
+    rockFill: null,
+    rockDetail: "#fff",
+    shot: "#fff",
+    triple: "#0ff",
+    shield: "#9dff65",
+    life: "#ff69bd",
+    glow: 0,
+    lineWidth: 1.5,
+  },
+  neon: {
+    background: "#100b27",
+    ship: "#9cfcff",
+    shipFill: "#145864",
+    flame: "#fa9fff",
+    rock: "#ffa0e8",
+    rockFill: "#381446",
+    rockDetail: "#c664c2",
+    shot: "#e6feff",
+    triple: "#82efff",
+    shield: "#abff95",
+    life: "#fff39b",
+    glow: 8,
+    lineWidth: 2.5,
+  },
+  retro: {
+    background: "#160e06",
+    ship: "#fff2ae",
+    shipFill: "#a16723",
+    flame: "#ffb457",
+    rock: "#ffac5f",
+    rockFill: "#4b2818",
+    rockDetail: "#a35a31",
+    shot: "#fff2ae",
+    triple: "#fff2ae",
+    shield: "#c5ed9c",
+    life: "#ffab96",
+    glow: 0,
+    lineWidth: 3,
+  },
+};
+
 class Bullet {
   x: number;
   y: number;
@@ -45,10 +110,14 @@ class Bullet {
     this.ttl -= dt;
     if (this.ttl <= 0) this.dead = true;
   }
-  draw(ctx: CanvasRenderingContext2D) {
-    ctx.fillStyle = "#fff";
+  draw(ctx: CanvasRenderingContext2D, palette: AsteroidsPalette, skin: GameSkin) {
+    ctx.fillStyle = palette.shot;
+    if (skin === "retro") {
+      ctx.fillRect(this.x - 2, this.y - 2, 4, 4);
+      return;
+    }
     ctx.beginPath();
-    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    ctx.arc(this.x, this.y, skin === "neon" ? 3 : this.radius, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -97,26 +166,51 @@ class Asteroid {
       new Asteroid(this.x, this.y, this.size - 1),
     ];
   }
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D, palette: AsteroidsPalette, skin: GameSkin) {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.rot);
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 1.5;
-    ctx.lineJoin = "round";
+    ctx.strokeStyle = palette.rock;
+    ctx.lineWidth = palette.lineWidth;
+    ctx.lineJoin = skin === "retro" ? "bevel" : "round";
     ctx.beginPath();
     ctx.moveTo(this.verts[0][0], this.verts[0][1]);
     for (let i = 1; i < this.verts.length; i++)
       ctx.lineTo(this.verts[i][0], this.verts[i][1]);
     ctx.closePath();
+    if (palette.rockFill) {
+      ctx.fillStyle = palette.rockFill;
+      ctx.fill();
+    }
+    ctx.shadowColor = palette.rock;
+    ctx.shadowBlur = palette.glow;
     ctx.stroke();
+    ctx.shadowBlur = 0;
+    if (skin === "neon") {
+      const r = this.radius;
+      ctx.strokeStyle = palette.rockDetail;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.42, -r * 0.12);
+      ctx.lineTo(-r * 0.14, r * 0.28);
+      ctx.lineTo(r * 0.32, r * 0.16);
+      ctx.lineTo(r * 0.25, -r * 0.31);
+      ctx.stroke();
+    }
+    if (skin === "retro") {
+      const r = this.radius;
+      ctx.fillStyle = palette.rockDetail;
+      ctx.fillRect(-r * 0.35, -r * 0.32, r * 0.23, r * 0.18);
+      ctx.fillRect(r * 0.13, -r * 0.03, r * 0.26, r * 0.21);
+      ctx.fillRect(-r * 0.17, r * 0.21, r * 0.19, r * 0.15);
+    }
     ctx.restore();
   }
 }
 const POWERUPS = {
-  triple: { label: "3x", color: "#0ff" },
-  shield: { label: "ESC", color: "#9dff65" },
-  life: { label: "+1", color: "#ff69bd" },
+  triple: "3x",
+  shield: "ESC",
+  life: "+1",
 } as const;
 type PowerUpKind = keyof typeof POWERUPS;
 const MAX_DROPS_PER_LEVEL = 2;
@@ -147,10 +241,10 @@ class PowerUp {
     this.ttl -= dt;
     if (this.ttl <= 0) this.dead = true;
   }
-  draw(ctx: CanvasRenderingContext2D, elapsed: number) {
-    if (this.ttl < 2 && Math.floor(this.ttl * 8) % 2 === 0) return;
-    const pulse = 0.85 + Math.sin(elapsed / 150) * 0.15;
-    const { label, color } = POWERUPS[this.kind];
+  draw(ctx: CanvasRenderingContext2D, palette: AsteroidsPalette, elapsed: number, reducedMotion: boolean) {
+    if (!reducedMotion && this.ttl < 2 && Math.floor(this.ttl * 8) % 2 === 0) return;
+    const pulse = reducedMotion ? 1 : 0.85 + Math.sin(elapsed / 150) * 0.15;
+    const color = palette[this.kind];
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(Math.PI / 4);
@@ -163,7 +257,7 @@ class PowerUp {
     ctx.font = "bold 12px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, this.x, this.y);
+    ctx.fillText(POWERUPS[this.kind], this.x, this.y);
   }
 }
 class Ship {
@@ -226,16 +320,16 @@ class Ship {
     }
     return [new Bullet(ox, oy, this.angle)];
   }
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D, palette: AsteroidsPalette, elapsed: number, reducedMotion: boolean) {
     if (this.dead) return;
     // Parpadeo durante invencibilidad de reaparición
-    if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0)
+    if (!reducedMotion && this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0)
       return;
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = palette.ship;
+    ctx.lineWidth = palette.lineWidth;
     ctx.lineJoin = "round";
     // Silueta clásica: triángulo con muesca trasera
     ctx.beginPath();
@@ -244,14 +338,33 @@ class Ship {
     ctx.lineTo(-7, 0); // muesca trasera
     ctx.lineTo(-12, 9); // ala derecha
     ctx.closePath();
+    if (palette.shipFill) {
+      ctx.fillStyle = palette.shipFill;
+      ctx.fill();
+    }
+    ctx.shadowColor = palette.ship;
+    ctx.shadowBlur = palette.glow;
     ctx.stroke();
+    ctx.shadowBlur = 0;
+    if (palette.shipFill) {
+      ctx.fillStyle = palette.ship;
+      ctx.fillRect(1, -2, 6, 4);
+    }
+    if (reducedMotion && this.invincible > 0) {
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     // Llama del propulsor
-    if (this.thrusting && Math.random() > 0.35) {
+    if (this.thrusting) {
+      const length = reducedMotion ? 10 : 10 + Math.sin(elapsed / 37) * 4;
       ctx.beginPath();
       ctx.moveTo(-8, -4);
-      ctx.lineTo(-8 - rand(6, 14), 0);
+      ctx.lineTo(-8 - length, 0);
       ctx.lineTo(-8, 4);
-      ctx.strokeStyle = "rgba(255, 130, 0, 0.85)";
+      ctx.strokeStyle = palette.flame;
       ctx.stroke();
     }
     ctx.restore();
@@ -281,19 +394,22 @@ class Particle {
     this.ttl -= dt;
     if (this.ttl <= 0) this.dead = true;
   }
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D, palette: AsteroidsPalette) {
     const alpha = this.ttl / this.life;
-    ctx.strokeStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = palette.rock;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(this.x, this.y);
     ctx.lineTo(this.x - this.vx * 0.05, this.y - this.vy * 0.05);
     ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 }
 export function createAsteroidsGame(
   canvas: HTMLCanvasElement,
   callbacks: AsteroidsCallbacks,
+  initialSkin: GameSkin = "classic",
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
@@ -310,6 +426,8 @@ export function createAsteroidsGame(
   let paused = false;
   let disposed = false;
   let fireQueued = false;
+  let skin = initialSkin;
+  let reducedMotion = false;
   const held = new Set<AsteroidsAction>();
   function spawnAsteroids(count: number) {
     const SAFE_DIST = 130;
@@ -425,29 +543,44 @@ export function createAsteroidsGame(
     if (asteroids.length === 0) nextLevel();
   }
   function draw(context: CanvasRenderingContext2D, elapsed: number) {
-    context.fillStyle = "#000";
+    const palette = PALETTES[skin];
+    context.fillStyle = palette.background;
     context.fillRect(0, 0, W, H);
-    particles.forEach((particle) => particle.draw(context));
-    asteroids.forEach((asteroid) => asteroid.draw(context));
-    for (const powerUp of powerUps) {
-      if (!powerUp.dead) powerUp.draw(context, elapsed);
+    if (skin === "neon") {
+      // Campo fijo de estrellas, independiente del azar de la partida.
+      for (let i = 0; i < 72; i++) {
+        const size = i % 9 === 0 ? 2 : 1;
+        context.fillStyle = size === 2 ? "#7763a0" : "#483863";
+        context.fillRect((i * 137 + 29) % W, (i * i * 167 + 61) % H, size, size);
+      }
     }
-    bullets.forEach((bullet) => bullet.draw(context));
-    ship.draw(context);
+    if (skin === "retro") {
+      context.fillStyle = "#322115";
+      for (let x = 20; x < W; x += 40) {
+        for (let y = 20; y < H; y += 40) context.fillRect(x, y, 2, 2);
+      }
+    }
+    if (!reducedMotion) particles.forEach((particle) => particle.draw(context, palette));
+    asteroids.forEach((asteroid) => asteroid.draw(context, palette, skin));
+    for (const powerUp of powerUps) {
+      if (!powerUp.dead) powerUp.draw(context, palette, elapsed, reducedMotion);
+    }
+    bullets.forEach((bullet) => bullet.draw(context, palette, skin));
+    ship.draw(context, palette, elapsed, reducedMotion);
     if (ship.tripleShot > 0) {
-      context.fillStyle = "#0ff";
+      context.fillStyle = palette.triple;
       context.font = "15px monospace";
       context.textAlign = "left";
       context.textBaseline = "alphabetic";
       context.fillText(`3x  ${ship.tripleShot.toFixed(1)}s`, 14, 26);
     }
     if (ship.shield > 0) {
-      context.strokeStyle = POWERUPS.shield.color;
+      context.strokeStyle = palette.shield;
       context.lineWidth = 2;
       context.beginPath();
       context.arc(ship.x, ship.y, 25, 0, Math.PI * 2);
       context.stroke();
-      context.fillStyle = POWERUPS.shield.color;
+      context.fillStyle = palette.shield;
       context.font = "15px monospace";
       context.textAlign = "left";
       context.textBaseline = "alphabetic";
@@ -504,6 +637,16 @@ export function createAsteroidsGame(
       }
     },
     clearInput,
+    setSkin(nextSkin: GameSkin) {
+      if (disposed || skin === nextSkin) return;
+      skin = nextSkin;
+      draw(ctx, elapsed);
+    },
+    setReducedMotion(nextReducedMotion: boolean) {
+      if (disposed || reducedMotion === nextReducedMotion) return;
+      reducedMotion = nextReducedMotion;
+      draw(ctx, elapsed);
+    },
     setPaused(nextPaused: boolean) {
       if (disposed || finished || paused === nextPaused) return;
       paused = nextPaused;

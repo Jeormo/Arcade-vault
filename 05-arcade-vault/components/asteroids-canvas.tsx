@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useEffectEvent, useRef, type PointerEvent } from "react";
+import type { GameSkin } from "@/lib/game-skins";
 import {
   ASTEROIDS_HEIGHT,
   ASTEROIDS_WIDTH,
@@ -20,12 +21,14 @@ const TOUCH_ACTIONS = [
   { action: "fire", label: "Disparar", text: "●" },
 ] as const;
 type Props = {
+  skin: GameSkin;
   paused: boolean;
   finished: boolean;
   onStats: (stats: AsteroidsStats) => void;
   onGameOver: (score: number) => void;
 };
 export function AsteroidsCanvas({
+  skin,
   paused,
   finished,
   onStats,
@@ -36,25 +39,35 @@ export function AsteroidsCanvas({
   const keyboard = useRef(new Set<AsteroidsAction>());
   const pointers = useRef(new Map<number, AsteroidsAction>());
   const reportGameOver = useEffectEvent(onGameOver);
+  const readSkin = useEffectEvent(() => skin);
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const game = createAsteroidsGame(canvas, {
       onStats,
       onGameOver: (score) => reportGameOver(score),
-    });
+    }, readSkin());
     gameRef.current = game;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updateMotion = () => game?.setReducedMotion(motion.matches);
+    updateMotion();
+    motion.addEventListener("change", updateMotion);
     return () => {
+      motion.removeEventListener("change", updateMotion);
       game?.dispose();
       gameRef.current = null;
     };
   }, [onStats]);
+  useEffect(() => {
+    gameRef.current?.setSkin(skin);
+  }, [skin]);
   useEffect(() => {
     const game = gameRef.current;
     if (!game || finished) return;
     function onKeyDown(event: KeyboardEvent) {
       const action = KEY_ACTIONS[event.code];
       if (!action || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof HTMLSelectElement) return;
       if (action === "fire" && event.target instanceof HTMLButtonElement)
         return;
       event.preventDefault();

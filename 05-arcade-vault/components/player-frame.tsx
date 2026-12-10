@@ -9,6 +9,7 @@ import { GameOverModal, type PublicationState } from "@/components/game-over-mod
 import { gameVars } from "@/components/game-style";
 import { publishGameScore } from "@/app/(player)/juegos/[id]/jugar/actions";
 import { useSession } from "@/components/session-provider";
+import { GAME_SKINS, type GameSkin } from "@/lib/game-skins";
 import { hasPlayableEngine, type Game } from "@/lib/games";
 import { ASTEROIDS_START, type AsteroidsStats } from "@/lib/games/asteroids";
 import { FOUNDRY_START, type FoundryStats } from "@/lib/games/foundry";
@@ -53,6 +54,7 @@ export function PlayerFrame({ game }: { game: Game }) {
   const isFoundry = game.id === "tetris";
   const isRebote = game.id === "arkanoid";
   const isSnake = game.id === "snake";
+  const hasSkins = isAsteroids || isSnake;
   const isPlayable = hasPlayableEngine(game.id);
   const initialStats = isFoundry ? FOUNDRY_START : isRebote ? REBOTE_START : isSnake ? SNAKE_START : ASTEROIDS_START;
   const router = useRouter();
@@ -61,6 +63,7 @@ export function PlayerFrame({ game }: { game: Game }) {
   const [run, setRun] = useState(0);
   const [loading, setLoading] = useState(true);
   const [paused, setPaused] = useState(false);
+  const [skin, setSkin] = useState<GameSkin>("classic");
   const [stats, setStats] = useState<AsteroidsStats | FoundryStats | SnakeStats>(initialStats);
   const [finalScore, setFinalScore] = useState<number | null>(null);
   const [publication, setPublication] = useState<PublicationState | null>(null);
@@ -82,6 +85,7 @@ export function PlayerFrame({ game }: { game: Game }) {
   useEffect(() => {
     if (!canPause) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLSelectElement) return;
       if (!e.repeat && (e.key === "p" || e.key === "P" || e.key === "Escape")) {
         setPaused((p) => !p);
       }
@@ -162,7 +166,7 @@ export function PlayerFrame({ game }: { game: Game }) {
           />
           <HudStat label="JUGADOR" value={playerName} className="text-ink" />
         </div>
-        <div className="flex gap-2.5">
+        <div className={`flex gap-2.5 ${hasSkins ? "flex-wrap items-center" : ""}`}>
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
@@ -179,6 +183,20 @@ export function PlayerFrame({ game }: { game: Game }) {
           >
             SALIR
           </button>
+          {hasSkins && (
+            <label className="flex min-h-11 items-center gap-2 font-arcade text-[9px] text-cyan">
+              Skin
+              <select
+                value={skin}
+                onChange={(event) => setSkin(event.currentTarget.value as GameSkin)}
+                className="min-h-11 cursor-pointer rounded-none border-2 border-cyan/60 bg-bg px-2 text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow"
+              >
+                {Object.entries(GAME_SKINS).map(([id, label]) => (
+                  <option key={id} value={id}>{label}</option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
       </div>
       {/* Carcasa CRT */}
@@ -192,6 +210,7 @@ export function PlayerFrame({ game }: { game: Game }) {
             !loading && (
               <AsteroidsCanvas
                 key={run}
+                skin={skin}
                 paused={paused}
                 finished={over}
                 onStats={setStats}
@@ -204,7 +223,7 @@ export function PlayerFrame({ game }: { game: Game }) {
             )
           ) : isSnake ? (
             !loading && (
-              <SnakeCanvas key={run} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
+              <SnakeCanvas key={run} skin={skin} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
             )
           ) : (
             <>
