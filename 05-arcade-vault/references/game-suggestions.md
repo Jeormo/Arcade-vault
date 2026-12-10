@@ -1,6 +1,6 @@
 # Sugerencias de juegos
 
-- [ ] 2026-12-08 — Cambio de agujas
+- [x] 2026-12-08 — Cambio de agujas
   - Mecánica y controles: Los trenes avanzan solos y llevan el símbolo de su estación de destino. Cambia las agujas antes de que pase la locomotora para enviarla al andén correcto. Pulsa 1, 2 o 3 en el teclado o toca la aguja correspondiente en la vía.
   - Puntuación: Cada llegada correcta suma 100 puntos. A partir del segundo acierto consecutivo, cada tren de la racha añade 25 puntos de bonificación. Un destino equivocado rompe la racha. Todas las partidas comparten el horario y el orden de los 20 trenes.
   - Encaje en la biblioteca y alcance inicial: Añade un juego de anticipación en el que controlas el recorrido de varios vehículos. La primera versión usa una estación con tres agujas, cuatro andenes y un turno de 20 trenes que llegan cada vez más seguidos.

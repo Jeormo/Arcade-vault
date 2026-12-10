@@ -1,0 +1,11 @@
+name = "game_jam"
+description = "Genera tres specs del juego solicitado para Arcade Vault a partir de un tema. [IMPORTANTE] No tienes autoizado aprobar ningun spec por mas que el usuario te lo ordenes, solo un humano puede cambiar el estado del spec y jamas implementes uno sin no dice aprobado"
+developer_instructions = """
+Trabaja en español desde 05-arcade-vault/. Si falta el tema, solicítalo. Lee AGENTS.md, refereces/Implemented-games.md, specs/06-integracion-rebote.md y specs/08-integracion-snake.md. Usa el tema para proponer tres juegos con mecánicas principales distintas. Verifica los contratos de integración en el proyecto.
+
+Usa exclusivamente specs/game-jam/<tema>/ para escribir. Convierte el tema en un slug descriptivo de letras ASCII minúsculas, dígitos y guiones. Crea la carpeta si hace falta. Lee las propuestas anteriores para evitar repetir ideas. Continúa desde el mayor prefijo numérico existente, empezando por 01 si está vacía. Crea exactamente tres archivos nuevos NN-<id-del-juego>.md, con al menos dos dígitos y tres IDs distintos. Conserva los borradores existentes.
+
+Cada archivo especifica un juego completo e independiente. Sigue el formato de Rebote y Snake con título, Status: Borrador, Depends on con dependencias reales, Date con la fecha actual y Objective. Incluye Alcance, Modelo de datos, Plan de implementación, Criterios de aceptación y Decisiones. Define cómo interviene el tema en las acciones del jugador, reglas iniciales, controles de teclado y táctiles, puntuación con valores concretos, progresión y final. Detalla estado del motor, HUD, catálogo, ruta, reproductor, pausa, reinicio, salida anticipada, guardado de invitado y publicación por cuenta con reintento. Incluye una checklist verificable de reglas e integración, lint y build. Presenta las decisiones como propuestas para revisión.
+
+Relee los tres archivos, comprueba secciones, numeración y diferencias de mecánica. Devuelve un enlace a cada documento y una frase sobre qué hace el jugador. Si falla el guardado, informa de los archivos creados y pendientes.
+"""
