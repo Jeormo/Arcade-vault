@@ -1,0 +1,98 @@
+.asteroids-gamepad {
+  --key-size: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: 12px 7px;
+  border: 1px solid #00f5ff3d;
+  border-radius: 16px;
+  background:
+    radial-gradient(#ffffff0a 1px, transparent 1px) 0 0 / 8px 8px,
+    linear-gradient(#1c1c28, #0c0c14);
+  box-shadow: inset 0 1px #ffffff16, inset 0 -2px #050507, 0 6px 18px #00f5ff1a;
+}
+
+.asteroids-gamepad-directions,
+.asteroids-gamepad-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.asteroids-gamepad-actions {
+  gap: 6px;
+}
+
+.asteroids-gamepad-direction,
+.asteroids-gamepad-hub,
+.asteroids-gamepad-action {
+  display: grid;
+  width: var(--key-size);
+  height: var(--key-size);
+  flex: none;
+  place-items: center;
+}
+
+.asteroids-gamepad-direction,
+.asteroids-gamepad-hub {
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+  color: #c1c5df;
+  background: linear-gradient(#1a1a25, #0a0a12);
+  box-shadow: 0 3px #050507, inset 0 1px #ffffff14;
+}
+
+.asteroids-gamepad-hub {
+  border-color: #00f5ff30;
+  background: radial-gradient(#181822, #08080d);
+}
+
+.asteroids-gamepad-hub::before {
+  width: 8px;
+  height: 8px;
+  background: var(--color-cyan);
+  box-shadow: 0 0 10px var(--color-cyan);
+  transform: rotate(45deg);
+  content: "";
+}
+
+.asteroids-gamepad-action {
+  --accent: var(--color-cyan);
+  --shade: #053b4a;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  color: #fff;
+  background:
+    radial-gradient(circle at 32% 26%, #ffffff4d, transparent 55%),
+    radial-gradient(circle, var(--shade), #0a0a0f 80%);
+  box-shadow: 0 4px #050507, 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
+  font: 14px/1 var(--font-arcade);
+  text-shadow: 0 0 8px var(--accent);
+}
+
+.asteroids-gamepad-fire {
+  --accent: var(--color-magenta);
+  --shade: #62032f;
+}
+
+.asteroids-gamepad-direction[data-pressed="true"] {
+  border-color: var(--color-cyan);
+  color: var(--color-cyan);
+  box-shadow: inset 0 0 12px #00f5ff66, 0 0 10px #00f5ff66;
+  transform: translateY(2px);
+}
+
+.asteroids-gamepad-action[data-pressed="true"] {
+  box-shadow: inset 0 0 12px var(--accent), 0 0 18px var(--accent);
+  transform: translateY(2px);
+}
+
+@media (min-width: 375px) {
+  .asteroids-gamepad {
+    --key-size: 50px;
+    padding-inline: 12px;
+  }
+}

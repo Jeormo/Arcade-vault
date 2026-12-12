@@ -8,6 +8,8 @@ import { RailCanvas } from "@/components/cambio-de-agujas-canvas";
 import { RAIL_START, type RailStats } from "@/lib/games/cambio-de-agujas";
 import { SnakeCanvas } from "@/components/snake-canvas";
 import { GameOverModal, type PublicationState } from "@/components/game-over-modal";
+import { PlayerScreen } from "@/components/player-screen";
+import { useTouchPhoneMode } from "@/components/touch-controls";
 import { gameVars } from "@/components/game-style";
 import { publishGameScore } from "@/app/(player)/juegos/[id]/jugar/actions";
 import { useSession } from "@/components/session-provider";
@@ -20,17 +22,6 @@ import { SNAKE_START, type SnakeStats } from "@/lib/games/snake";
 import { formatRank, formatScore } from "@/lib/scores";
 const LOADING_MS = 1100;
 const ASTEROIDS_LOADING_MS = 2000;
-const SPINNER_CELLS = [
-  "bg-cyan",
-  "bg-cyan/53",
-  "bg-cyan/27",
-  "bg-magenta",
-  "",
-  "bg-cyan/13",
-  "bg-magenta/53",
-  "bg-yellow",
-  "bg-yellow/53",
-];
 const hudButton =
   "cursor-pointer border-2 bg-transparent px-3 py-2.5 font-arcade text-[9px] active:translate-y-0.5 active:scale-93 disabled:cursor-not-allowed disabled:opacity-50";
 function HudStat({
@@ -59,6 +50,14 @@ export function PlayerFrame({ game }: { game: Game }) {
   const hasSkins = isAsteroids || isSnake;
   const isPlayable = hasPlayableEngine(game.id);
   const isRail = game.id === "cambio-de-agujas";
+  const phoneMode = useTouchPhoneMode();
+  const isTouchPhone = phoneMode !== "unavailable";
+  const controlsHint = isTouchPhone && (isAsteroids || isRebote || isRail)
+    ? phoneMode === "landscape"
+      ? "Gira el teléfono a vertical para usar el panel táctil."
+      : isAsteroids ? "← → Girar · B Acelerar · A Disparar"
+        : isRebote ? "Mantén ← o → para mover la pala." : "Pulsa 1, 2 o 3 en el panel para cambiar de vía."
+    : game.controls;
   const initialStats = isRail ? RAIL_START : isFoundry ? FOUNDRY_START : isRebote ? REBOTE_START : isSnake ? SNAKE_START : ASTEROIDS_START;
   const router = useRouter();
   const { user, playerName, saveScore } = useSession();
@@ -66,18 +65,15 @@ export function PlayerFrame({ game }: { game: Game }) {
   const [run, setRun] = useState(0);
   const [loading, setLoading] = useState(true);
   const [paused, setPaused] = useState(false);
+  const [exiting, setExiting] = useState(false);
   const [skin, setSkin] = useState<GameSkin>("classic");
   const [stats, setStats] = useState<AsteroidsStats | FoundryStats | SnakeStats | RailStats>(initialStats);
   const [finalScore, setFinalScore] = useState<number | null>(null);
   const [publication, setPublication] = useState<PublicationState | null>(null);
   const activePublication = useRef<symbol | null>(null);
   const runClosed = useRef(false);
-  const over = finalScore !== null;
-  const canPause = !loading && !over;
-  const screenAspect = isSnake
-    ? loading ? "aspect-square" : ""
-    : isFoundry ? "min-h-[min(440px,115vw)] sm:aspect-4/3 sm:min-h-0" : "aspect-4/3";
-  const screenOverlay = isSnake ? "absolute inset-x-0 top-0 aspect-square" : "absolute inset-0";
+  const finished = finalScore !== null || exiting;
+  const canPause = !loading && !finished;
   useEffect(() => {
     const timer = window.setTimeout(
       () => setLoading(false),
@@ -99,6 +95,7 @@ export function PlayerFrame({ game }: { game: Game }) {
   const exit = () => {
     runClosed.current = true;
     activePublication.current = null;
+    setExiting(true);
     router.push("/biblioteca");
   };
   const replay = () => {
@@ -204,92 +201,50 @@ export function PlayerFrame({ game }: { game: Game }) {
       </div>
       {/* Carcasa CRT */}
       <div className="rounded-[34px] bg-[linear-gradient(160deg,#26262f,#121218_55%,#0b0b10)] p-[clamp(14px,3vw,34px)] shadow-[0_30px_80px_#000c,inset_0_2px_0_#ffffff14,inset_0_-6px_18px_#0009,0_0_0_2px_#1d1d26]">
-        <div className={`relative overflow-hidden rounded-[22px/26px] bg-screen shadow-[inset_0_0_50px_#000,0_0_30px_var(--game-faint)] ${screenAspect}`}>
-          {isRail ? (
-            !loading && <RailCanvas key={run} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
-          ) : isFoundry ? (
-            !loading && (
-              <FoundryCanvas key={run} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
-            )
-          ) : isAsteroids ? (
-            !loading && (
-              <AsteroidsCanvas
-                key={run}
-                skin={skin}
-                paused={paused}
-                finished={over}
-                onStats={setStats}
-                onGameOver={finishGame}
-              />
-            )
-          ) : isRebote ? (
-            !loading && (
-              <ReboteCanvas key={run} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
-            )
-          ) : isSnake ? (
-            !loading && (
-              <SnakeCanvas key={run} skin={skin} paused={paused} finished={over} onStats={setStats} onGameOver={finishGame} />
-            )
-          ) : (
-            <>
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-4.5 p-6 text-center">
-                <span className="font-arcade text-[clamp(16px,3vw,22px)] text-(--game) [text-shadow:0_0_12px_var(--game)]">
-                  {game.title}
-                </span>
-                <span className="font-bold text-yellow">
-                  CARTUCHO NO CARGADO
-                </span>
-                <span className="max-w-[36ch] leading-normal text-muted">
-                  Este juego todavía no tiene motor. Simula el final de una
-                  partida para probar el guardado de puntuaciones.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={simulateEnd}
-                disabled={!canPause}
-                className="absolute right-4 bottom-4 cursor-pointer border-2 border-magenta bg-bg/80 px-3 py-2.5 font-arcade text-[8px] text-magenta hover:bg-magenta hover:text-bg"
-              >
-                SIMULAR FIN DE PARTIDA
-              </button>
-            </>
-          )}
-          {/* Viñeta, scanlines y reflejo del cristal */}
-          <div className={`pointer-events-none ${screenOverlay} bg-[radial-gradient(ellipse_at_center,transparent_58%,#0008_100%),repeating-linear-gradient(0deg,#0000004d_0_1px,transparent_1px_3px)]`} />
-          <div className={`pointer-events-none ${screenOverlay} bg-[linear-gradient(115deg,#ffffff10,transparent_35%)]`} />
-          {loading && (
-            <div
-              role="status"
-              className="absolute inset-0 flex flex-col items-center justify-center gap-5.5 overflow-hidden bg-screen"
+        {loading ? (
+          <PlayerScreen
+            size={isSnake ? "square" : isFoundry ? "foundry" : "wide"}
+            loadingLabel={isPlayable ? "CARGANDO PARTIDA…" : "CARGANDO CARTUCHO…"}
+          />
+        ) : isRail ? (
+          <RailCanvas key={run} paused={paused} finished={finished} isTouchPhone={isTouchPhone} onStats={setStats} onGameOver={finishGame} />
+        ) : isFoundry ? (
+          <FoundryCanvas key={run} paused={paused} finished={finished} onStats={setStats} onGameOver={finishGame} />
+        ) : isAsteroids ? (
+          <AsteroidsCanvas key={run} skin={skin} paused={paused} finished={finished} onStats={setStats} onGameOver={finishGame} />
+        ) : isRebote ? (
+          <ReboteCanvas key={run} paused={paused} finished={finished} isTouchPhone={isTouchPhone} onStats={setStats} onGameOver={finishGame} />
+        ) : isSnake ? (
+          <SnakeCanvas key={run} skin={skin} paused={paused} finished={finished} onStats={setStats} onGameOver={finishGame} />
+        ) : (
+          <PlayerScreen paused={paused}>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4.5 p-6 text-center">
+              <span className="font-arcade text-[clamp(16px,3vw,22px)] text-(--game) [text-shadow:0_0_12px_var(--game)]">
+                {game.title}
+              </span>
+              <span className="font-bold text-yellow">
+                CARTUCHO NO CARGADO
+              </span>
+              <span className="max-w-[36ch] leading-normal text-muted">
+                Este juego todavía no tiene motor. Simula el final de una
+                partida para probar el guardado de puntuaciones.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={simulateEnd}
+              disabled={!canPause}
+              className="absolute right-4 bottom-4 cursor-pointer border-2 border-magenta bg-bg/80 px-3 py-2.5 font-arcade text-[8px] text-magenta hover:bg-magenta hover:text-bg"
             >
-              <div className="absolute inset-x-0 h-[30%] animate-wipe bg-[linear-gradient(transparent,#00f5ff33,transparent)]" />
-              <div
-                aria-hidden="true"
-                className="grid size-10 animate-spin grid-cols-3 gap-1"
-              >
-                {SPINNER_CELLS.map((cell, i) => (
-                  <span key={i} className={cell} />
-                ))}
-              </div>
-              <span className="font-arcade text-[11px] text-cyan">
-                {isPlayable ? "CARGANDO PARTIDA…" : "CARGANDO CARTUCHO…"}
-              </span>
-            </div>
-          )}
-          {paused && (
-            <div className={`${screenOverlay} flex flex-col items-center justify-center gap-4 bg-screen/80`}>
-              <span className="animate-[blink_1s_steps(1)_infinite] font-arcade motion-reduce:animate-none text-[28px] text-yellow [text-shadow:0_0_14px_#f5ff00]">
-                PAUSA
-              </span>
-              <span className="text-muted">Pulsa P o el botón CONTINUAR</span>
-            </div>
-          )}
-        </div>
+              SIMULAR FIN DE PARTIDA
+            </button>
+          </PlayerScreen>
+        )}
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 px-1.5">
           <span className="font-arcade text-[8px] text-faint">
             ARCADE VAULT · CRT-84
           </span>
-          <span className="text-[13px] text-dim">{game.controls}</span>
+          <span className="text-[13px] text-dim">{controlsHint}</span>
           <span
             aria-hidden="true"
             className="size-2.5 rounded-full bg-green shadow-[0_0_10px_#39ff88]"

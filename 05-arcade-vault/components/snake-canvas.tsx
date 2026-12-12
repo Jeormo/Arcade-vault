@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
+import { PlayerScreen } from "@/components/player-screen";
+import { TouchControlButton, TouchControls, useTouchPointers } from "@/components/touch-controls";
 import type { GameSkin } from "@/lib/game-skins";
 import {
   createSnakeGame,
@@ -35,7 +37,8 @@ const PALETTES = {
     head: "#b7ff82",
     body: "#43dc81",
     eyes: "#091612",
-    controls: "border-green/55 text-green hover:bg-green/15 active:bg-green/30",
+    controlColor: "var(--color-green)",
+    controlBorder: "#39ff888c",
   },
   neon: {
     board: "#0d102b",
@@ -43,7 +46,8 @@ const PALETTES = {
     head: "#9cfaff",
     body: "#2363a2",
     eyes: "#0d102b",
-    controls: "border-cyan/60 text-cyan hover:bg-cyan/15 active:bg-cyan/30",
+    controlColor: "var(--color-cyan)",
+    controlBorder: "#00f5ff99",
   },
   retro: {
     board: "#b7c677",
@@ -51,7 +55,8 @@ const PALETTES = {
     head: "#192819",
     body: "#344e28",
     eyes: "#d5e78a",
-    controls: "border-[#a7b96b]/65 text-[#d5e78a] hover:bg-[#a7b96b]/15 active:bg-[#a7b96b]/30",
+    controlColor: "#d5e78a",
+    controlBorder: "#a7b96ba6",
   },
 } as const;
 
@@ -153,12 +158,18 @@ export function SnakeCanvas({ skin, paused, finished, onStats, onGameOver }: {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controlsRef = useRef<{
     turn: (direction: SnakeDirection) => void;
+    clearInput: () => void;
     setPaused: (paused: boolean) => void;
     setSkin: (skin: GameSkin) => void;
   }>(null);
   const [started, setStarted] = useState(false);
   const reportGameOver = useEffectEvent(onGameOver);
   const readSkin = useEffectEvent(() => skin);
+  const { bind } = useTouchPointers<SnakeDirection>({
+    disabled: paused || finished,
+    onTap: (direction) => controlsRef.current?.turn(direction),
+    onClear: () => controlsRef.current?.clearInput(),
+  });
 
   useEffect(() => {
     const context = canvasRef.current?.getContext("2d");
@@ -218,6 +229,7 @@ export function SnakeCanvas({ skin, paused, finished, onStats, onGameOver }: {
 
     controlsRef.current = {
       turn,
+      clearInput: game.clearInput,
       setPaused(paused) {
         isPaused = paused;
         if (paused) stop();
@@ -237,14 +249,12 @@ export function SnakeCanvas({ skin, paused, finished, onStats, onGameOver }: {
     image.src = "/games/snake/fruits.png";
     render();
     window.addEventListener("keydown", onKey);
-    window.addEventListener("blur", game.clearInput);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       stop();
       image.onload = null;
       controlsRef.current = null;
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("blur", game.clearInput);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [onStats]);
@@ -258,29 +268,32 @@ export function SnakeCanvas({ skin, paused, finished, onStats, onGameOver }: {
   }, [paused, finished, onStats]);
 
   return (
-    <div className="flex flex-col items-center">
-      <div className="relative aspect-square w-full">
+    <>
+      <PlayerScreen size="square" paused={paused}>
         <canvas ref={canvasRef} width={SIZE} height={SIZE} className="block size-full" aria-label="Tablero de Snake" />
         {!started && !paused && (
           <p className="pointer-events-none absolute inset-x-0 bottom-[14%] mx-3 bg-screen/90 p-3 text-center font-bold text-ink">
-            Pulsa ↑, ↓ o → para empezar
+            Elige una dirección para empezar
           </p>
         )}
-      </div>
-      <div role="group" aria-label="Dirección de la serpiente" className="grid grid-cols-3 gap-1.5 p-3">
-        {CONTROLS.map(({ key, symbol, label, position }) => (
-          <button
-            key={key}
-            type="button"
-            aria-label={label}
-            disabled={paused || finished}
-            onClick={() => controlsRef.current?.turn(key)}
-            className={`size-11 touch-manipulation cursor-pointer rounded-md border bg-bg text-xl font-bold disabled:cursor-not-allowed disabled:opacity-50 ${PALETTES[skin].controls} ${position}`}
-          >
-            {symbol}
-          </button>
-        ))}
-      </div>
-    </div>
+      </PlayerScreen>
+      <TouchControls label="Dirección de la serpiente" paused={paused} finished={finished}>
+        <div
+          className="mx-auto grid w-fit grid-cols-3 gap-1.5"
+          style={{ "--game": PALETTES[skin].controlColor, "--game-dim": PALETTES[skin].controlBorder } as CSSProperties}
+        >
+          {CONTROLS.map(({ key, symbol, label, position }) => (
+            <TouchControlButton
+              key={key}
+              label={label}
+              {...bind(key)}
+              className={position}
+            >
+              {symbol}
+            </TouchControlButton>
+          ))}
+        </div>
+      </TouchControls>
+    </>
   );
 }

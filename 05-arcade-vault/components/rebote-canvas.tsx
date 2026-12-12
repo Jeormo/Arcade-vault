@@ -1,18 +1,43 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, type PointerEvent } from "react";
+import { PlayerScreen } from "@/components/player-screen";
+import { TouchControlButton, TouchControls, useTouchPointers } from "@/components/touch-controls";
 import { createReboteGame, REBOTE_HEIGHT, REBOTE_WIDTH, type ReboteStats } from "@/lib/games/rebote";
 
-export function ReboteCanvas({ paused, finished, onStats, onGameOver }: {
+type Direction = -1 | 1;
+const controls = [
+  { direction: -1, label: "Mover la pala a la izquierda", glyph: "←" },
+  { direction: 1, label: "Mover la pala a la derecha", glyph: "→" },
+] as const;
+
+export function ReboteCanvas({ paused, finished, isTouchPhone, onStats, onGameOver }: {
   paused: boolean;
   finished: boolean;
+  isTouchPhone: boolean;
   onStats: (stats: ReboteStats) => void;
   onGameOver: (score: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<ReturnType<typeof createReboteGame>>(undefined);
   const pointer = useRef<number | null>(null);
+  const keyboard = useRef(new Set<Direction>());
   const reportGameOver = useEffectEvent(onGameOver);
+  const { bind, isHeld } = useTouchPointers<Direction>({
+    disabled: paused || finished,
+    onPress: (direction) => gameRef.current?.setDirection(direction, true),
+    onRelease(direction) {
+      if (!keyboard.current.has(direction) && !isHeld(direction)) gameRef.current?.setDirection(direction, false);
+    },
+    onClear() {
+      const canvas = canvasRef.current;
+      const id = pointer.current;
+      pointer.current = null;
+      if (id !== null && canvas?.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+      keyboard.current.clear();
+      gameRef.current?.clearInput();
+    },
+  });
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -26,7 +51,6 @@ export function ReboteCanvas({ paused, finished, onStats, onGameOver }: {
   }, [onStats]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
     const game = gameRef.current;
     game?.setPaused(paused || finished);
     if (paused || finished) return;
@@ -36,31 +60,23 @@ export function ReboteCanvas({ paused, finished, onStats, onGameOver }: {
       const pressed = event.type === "keydown";
       if (pressed && (event.altKey || event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
-      if (!event.repeat) game?.setDirection(event.code === "ArrowLeft" ? -1 : 1, pressed);
-    }
-
-    function clearInput() {
-      const id = pointer.current;
-      pointer.current = null;
-      if (id !== null && canvas?.hasPointerCapture(id)) canvas.releasePointerCapture(id);
-      game?.clearInput();
+      if (event.repeat) return;
+      const direction = event.code === "ArrowLeft" ? -1 : 1;
+      if (pressed) keyboard.current.add(direction);
+      else keyboard.current.delete(direction);
+      game?.setDirection(direction, pressed || isHeld(direction));
     }
 
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
-    window.addEventListener("blur", clearInput);
-    document.addEventListener("visibilitychange", clearInput);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
-      window.removeEventListener("blur", clearInput);
-      document.removeEventListener("visibilitychange", clearInput);
-      clearInput();
     };
-  }, [paused, finished, onStats]);
+  }, [paused, finished, isHeld, onStats]);
 
   function move(event: PointerEvent<HTMLCanvasElement>) {
-    if (paused || finished) return;
+    if (isTouchPhone || paused || finished) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     gameRef.current?.movePaddle((event.clientX - bounds.left) * REBOTE_WIDTH / bounds.width);
   }
@@ -70,27 +86,44 @@ export function ReboteCanvas({ paused, finished, onStats, onGameOver }: {
   }
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={REBOTE_WIDTH}
-      height={REBOTE_HEIGHT}
-      className="block size-full touch-none"
-      aria-label="Tablero de Rebote"
-      onPointerDown={(event) => {
-        if (paused || finished || pointer.current !== null || event.button !== 0) return;
-        if (event.pointerType !== "mouse") {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          pointer.current = event.pointerId;
-        }
-        move(event);
-      }}
-      onPointerMove={(event) => {
-        if (pointer.current === event.pointerId ||
-          (pointer.current === null && event.pointerType === "mouse")) move(event);
-      }}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onLostPointerCapture={release}
-    />
+    <>
+      <PlayerScreen paused={paused}>
+        <canvas
+          ref={canvasRef}
+          width={REBOTE_WIDTH}
+          height={REBOTE_HEIGHT}
+          className={`block size-full ${isTouchPhone ? "" : "touch-none"}`}
+          aria-label="Tablero de Rebote"
+          onPointerDown={(event) => {
+            if (isTouchPhone || paused || finished || pointer.current !== null || event.button !== 0) return;
+            if (event.pointerType !== "mouse") {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              pointer.current = event.pointerId;
+            }
+            move(event);
+          }}
+          onPointerMove={(event) => {
+            if (pointer.current === event.pointerId ||
+              (pointer.current === null && event.pointerType === "mouse")) move(event);
+          }}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onLostPointerCapture={release}
+        />
+      </PlayerScreen>
+      <TouchControls label="Controles táctiles de Rebote" paused={paused} finished={finished}>
+        <div className="mx-auto grid max-w-md grid-cols-2 gap-1.5">
+          {controls.map(({ direction, label, glyph }) => (
+            <TouchControlButton
+              key={direction}
+              label={label}
+              {...bind(direction)}
+            >
+              {glyph}
+            </TouchControlButton>
+          ))}
+        </div>
+      </TouchControls>
+    </>
   );
 }

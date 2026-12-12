@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef } from "react";
+import { PlayerScreen } from "@/components/player-screen";
+import { TouchControlButton, TouchControls, useTouchPointers } from "@/components/touch-controls";
 import {
   createFoundry,
   FOUNDRY_COLUMNS,
@@ -32,6 +34,12 @@ export function FoundryCanvas({ paused, finished, onStats, onGameOver }: Props) 
   const held = useRef(new Map<string | number, FoundryAction>());
   const game = useRef<ReturnType<typeof createFoundry> | null>(null);
   const report = useEffectEvent(onGameOver);
+  const { bind } = useTouchPointers<FoundryAction>({
+    disabled: paused || finished,
+    onPress: (action, pointerId) => press.current?.(pointerId, action),
+    onRelease: (_, pointerId) => held.current.delete(pointerId),
+    onClear: () => held.current.clear(),
+  });
 
   useEffect(() => {
     game.current = createFoundry();
@@ -114,63 +122,49 @@ export function FoundryCanvas({ paused, finished, onStats, onGameOver }: Props) 
     function keyUp(event: KeyboardEvent) {
       inputs.delete(event.code);
     }
-    function clearInput() {
-      inputs.clear();
-      repeats.clear();
-    }
-
     window.addEventListener("keydown", keyDown);
     window.addEventListener("keyup", keyUp);
-    window.addEventListener("blur", clearInput);
-    document.addEventListener("visibilitychange", clearInput);
     draw();
     frame = requestAnimationFrame(animate);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("keyup", keyUp);
-      window.removeEventListener("blur", clearInput);
-      document.removeEventListener("visibilitychange", clearInput);
       press.current = null;
-      clearInput();
+      inputs.clear();
     };
   }, [paused, finished, onStats]);
 
   return (
-    <div className="grid gap-3 p-3 sm:absolute sm:inset-0 sm:grid-rows-[minmax(0,1fr)_auto] sm:gap-4 sm:p-5">
-      <div className="flex min-h-0 items-start justify-center gap-3 sm:gap-6">
-        <canvas ref={board} width={FOUNDRY_COLUMNS * CELL} height={FOUNDRY_ROWS * CELL}
-          aria-label="Tablero de Fundición"
-          className="block h-auto w-[min(54vw,260px)] shrink-0 rounded border border-orange-300/50 bg-[#130f19] sm:h-full sm:w-auto" />
-        <div className="grid gap-2">
-          <span className="font-arcade text-[8px] text-orange-300">SIGUIENTE</span>
-          <canvas ref={preview} width={3 * CELL} height={3 * CELL} aria-label="Próxima pieza"
-            className="h-auto w-16 sm:w-[clamp(72px,8vw,120px)]" />
+    <>
+      <PlayerScreen size="foundry" paused={paused}>
+        <div className="flex items-start justify-center gap-3 p-3 sm:absolute sm:inset-0 sm:gap-6 sm:p-5">
+          <canvas ref={board} width={FOUNDRY_COLUMNS * CELL} height={FOUNDRY_ROWS * CELL}
+            aria-label="Tablero de Fundición"
+            className="block h-auto w-[min(54vw,260px)] shrink-0 rounded border border-orange-300/50 bg-[#130f19] sm:h-full sm:w-auto" />
+          <div className="grid gap-2">
+            <span className="font-arcade text-[8px] text-orange-300">SIGUIENTE</span>
+            <canvas ref={preview} width={3 * CELL} height={3 * CELL} aria-label="Próxima pieza"
+              className="h-auto w-16 sm:w-[clamp(72px,8vw,120px)]" />
+          </div>
         </div>
-      </div>
-      <div role="group" aria-label="Controles de Fundición"
-        className="mx-auto grid w-full max-w-md touch-none select-none grid-cols-5 gap-1.5">
-        {ACTIONS.map(({ action, label, glyph }) => (
-          <button key={action} type="button" aria-label={label} disabled={paused || finished}
-            onPointerDown={(event) => {
-              if (event.button !== 0) return;
-              event.preventDefault();
-              event.currentTarget.setPointerCapture(event.pointerId);
-              press.current?.(event.pointerId, action);
-            }}
-            onPointerUp={(event) => held.current.delete(event.pointerId)}
-            onPointerCancel={(event) => held.current.delete(event.pointerId)}
-            onLostPointerCapture={(event) => held.current.delete(event.pointerId)}
-            onClick={(event) => {
-              if (event.detail !== 0) return;
-              press.current?.("button", action);
-              held.current.delete("button");
-            }}
-            className="min-h-11 touch-none rounded border border-orange-300/50 px-1 text-lg font-bold text-orange-300 active:bg-orange-300 active:text-bg disabled:opacity-40">
-            {glyph}
-          </button>
-        ))}
-      </div>
-    </div>
+      </PlayerScreen>
+      <TouchControls label="Controles táctiles de Fundición" paused={paused} finished={finished}>
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1.5">
+          {ACTIONS.map(({ action, label, glyph }) => (
+            <TouchControlButton key={action} label={label}
+              {...bind(action)}
+              onClick={(event) => {
+                if (event.detail !== 0 || paused || finished || document.hidden) return;
+                press.current?.("button", action);
+                held.current.delete("button");
+              }}
+            >
+              {glyph}
+            </TouchControlButton>
+          ))}
+        </div>
+      </TouchControls>
+    </>
   );
 }

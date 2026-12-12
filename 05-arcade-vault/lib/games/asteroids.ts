@@ -426,6 +426,7 @@ export function createAsteroidsGame(
   let paused = false;
   let disposed = false;
   let fireQueued = false;
+  let repeatFire = false;
   let skin = initialSkin;
   let reducedMotion = false;
   const held = new Set<AsteroidsAction>();
@@ -464,7 +465,7 @@ export function createAsteroidsGame(
     }
   }
   function update(dt: number) {
-    const shouldFire = fireQueued;
+    const shouldFire = fireQueued || repeatFire;
     fireQueued = false;
     if (ship.dead) {
       deadTimer -= dt;
@@ -620,6 +621,7 @@ export function createAsteroidsGame(
   function clearInput() {
     held.clear();
     fireQueued = false;
+    repeatFire = false;
   }
   canvas.width = W;
   canvas.height = H;
@@ -627,8 +629,9 @@ export function createAsteroidsGame(
   draw(ctx, elapsed);
   frame = requestAnimationFrame(loop);
   return {
-    setAction(action: AsteroidsAction, active: boolean) {
+    setAction(action: AsteroidsAction, active: boolean, repeat = false) {
       if (disposed || paused || finished) return;
+      if (action === "fire") repeatFire = active && repeat;
       if (active) {
         if (action === "fire" && !held.has(action)) fireQueued = true;
         held.add(action);
