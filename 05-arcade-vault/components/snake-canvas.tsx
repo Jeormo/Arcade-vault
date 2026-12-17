@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
-import { PlayerScreen } from "@/components/player-screen";
+import { PlayerScreen, type GameStartup } from "@/components/player-screen";
 import { TouchControlButton, TouchControls, useTouchPointers } from "@/components/touch-controls";
 import type { GameSkin } from "@/lib/game-skins";
 import {
@@ -148,10 +148,11 @@ function draw(
   }
 }
 
-export function SnakeCanvas({ skin, paused, finished, onStats, onGameOver }: {
+export function SnakeCanvas({ skin, paused, finished, onStartup, onStats, onGameOver }: {
   skin: GameSkin;
   paused: boolean;
   finished: boolean;
+  onStartup: (status: GameStartup) => void;
   onStats: (stats: SnakeStats) => void;
   onGameOver: (score: number) => void;
 }) {
@@ -173,7 +174,10 @@ export function SnakeCanvas({ skin, paused, finished, onStats, onGameOver }: {
 
   useEffect(() => {
     const context = canvasRef.current?.getContext("2d");
-    if (!context) return;
+    if (!context) {
+      onStartup("error");
+      return;
+    }
 
     const game = createSnakeGame(FRUIT_CROPS.length);
     const image = new Image();
@@ -248,6 +252,7 @@ export function SnakeCanvas({ skin, paused, finished, onStats, onGameOver }: {
     };
     image.src = "/games/snake/fruits.png";
     render();
+    onStartup("ready");
     window.addEventListener("keydown", onKey);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
@@ -257,7 +262,7 @@ export function SnakeCanvas({ skin, paused, finished, onStats, onGameOver }: {
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [onStats]);
+  }, [onStartup, onStats]);
 
   useEffect(() => {
     controlsRef.current?.setSkin(skin);

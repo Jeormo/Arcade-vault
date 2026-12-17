@@ -1,9 +1,10 @@
 export type GameCategory =
   "Bloques" | "Clásico" | "Puzle" | "Laberinto" | "Disparos";
 export type GameId =
-  "arkanoid" | "snake" | "tetris" | "pacman" | "invaders" | "asteroids" | "cambio-de-agujas";
+  "arkanoid" | "snake" | "tetris" | "pacman" | "invaders" | "asteroids" | "cambio-de-agujas" | "frogger";
 export function hasPlayableEngine(id: string): boolean {
-  return id === "cambio-de-agujas" || id === "asteroids" || id === "tetris" || id === "arkanoid" || id === "snake";
+  return id === "frogger" || id === "cambio-de-agujas" || id === "asteroids" ||
+    id === "tetris" || id === "arkanoid" || id === "snake";
 }
 export type Game = {
   id: GameId;
@@ -20,7 +21,7 @@ export type Game = {
   controls: string;
   sortOrder: number;
 };
-/** Número de cartucho con 2 dígitos según su posición en el catálogo ("01"…"06"). */
+/** Número de cartucho con 2 dígitos según su posición en el catálogo. */
 export function gameNumber(game: Game): string {
   return String(game.sortOrder).padStart(2, "0");
 }

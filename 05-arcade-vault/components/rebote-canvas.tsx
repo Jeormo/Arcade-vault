@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, type PointerEvent } from "react";
-import { PlayerScreen } from "@/components/player-screen";
+import { PlayerScreen, type GameStartup } from "@/components/player-screen";
 import { TouchControlButton, TouchControls, useTouchPointers } from "@/components/touch-controls";
 import { createReboteGame, REBOTE_HEIGHT, REBOTE_WIDTH, type ReboteStats } from "@/lib/games/rebote";
 
@@ -11,10 +11,11 @@ const controls = [
   { direction: 1, label: "Mover la pala a la derecha", glyph: "→" },
 ] as const;
 
-export function ReboteCanvas({ paused, finished, isTouchPhone, onStats, onGameOver }: {
+export function ReboteCanvas({ paused, finished, isTouchPhone, onStartup, onStats, onGameOver }: {
   paused: boolean;
   finished: boolean;
   isTouchPhone: boolean;
+  onStartup: (status: GameStartup) => void;
   onStats: (stats: ReboteStats) => void;
   onGameOver: (score: number) => void;
 }) {
@@ -44,11 +45,12 @@ export function ReboteCanvas({ paused, finished, isTouchPhone, onStats, onGameOv
     if (!canvas) return;
     const game = createReboteGame(canvas, { onStats, onGameOver: (score) => reportGameOver(score) });
     gameRef.current = game;
+    onStartup(game ? "ready" : "error");
     return () => {
       game?.dispose();
       gameRef.current = undefined;
     };
-  }, [onStats]);
+  }, [onStartup, onStats]);
 
   useEffect(() => {
     const game = gameRef.current;

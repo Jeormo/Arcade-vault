@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef } from "react";
-import { PlayerScreen } from "@/components/player-screen";
+import { PlayerScreen, type GameStartup } from "@/components/player-screen";
 import { TouchControlButton, TouchControls, useTouchPointers } from "@/components/touch-controls";
 import {
   createFoundry,
@@ -23,11 +23,12 @@ const ACTIONS = [
 type Props = {
   paused: boolean;
   finished: boolean;
+  onStartup: (status: GameStartup) => void;
   onStats: (stats: FoundryStats) => void;
   onGameOver: (score: number) => void;
 };
 
-export function FoundryCanvas({ paused, finished, onStats, onGameOver }: Props) {
+export function FoundryCanvas({ paused, finished, onStartup, onStats, onGameOver }: Props) {
   const board = useRef<HTMLCanvasElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
   const press = useRef<(source: string | number, action: FoundryAction) => void>(null);
@@ -49,7 +50,11 @@ export function FoundryCanvas({ paused, finished, onStats, onGameOver }: Props) 
     const currentGame = game.current;
     const ctx = board.current?.getContext("2d");
     const nextCtx = preview.current?.getContext("2d");
-    if (!currentGame || !ctx || !nextCtx || paused || finished) return;
+    if (paused || finished) return;
+    if (!currentGame || !ctx || !nextCtx) {
+      onStartup("error");
+      return;
+    }
     const engine = currentGame;
     const context = ctx;
     const nextContext = nextCtx;
@@ -125,6 +130,7 @@ export function FoundryCanvas({ paused, finished, onStats, onGameOver }: Props) 
     window.addEventListener("keydown", keyDown);
     window.addEventListener("keyup", keyUp);
     draw();
+    onStartup("ready");
     frame = requestAnimationFrame(animate);
     return () => {
       cancelAnimationFrame(frame);
@@ -133,7 +139,7 @@ export function FoundryCanvas({ paused, finished, onStats, onGameOver }: Props) 
       press.current = null;
       inputs.clear();
     };
-  }, [paused, finished, onStats]);
+  }, [paused, finished, onStartup, onStats]);
 
   return (
     <>

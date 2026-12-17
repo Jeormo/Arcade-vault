@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from "react";
-import { PlayerScreen } from "@/components/player-screen";
+import { PlayerScreen, type GameStartup } from "@/components/player-screen";
 import { TouchControlButton, TouchControls, useTouchPointers } from "@/components/touch-controls";
 import { ARRIVAL_X, createStation, DESTINATIONS, PLATFORMS, SWITCHES, trainY, type RailStats, type Station } from "@/lib/games/cambio-de-agujas";
 
@@ -59,11 +59,12 @@ type Props = {
   paused: boolean;
   finished: boolean;
   isTouchPhone: boolean;
+  onStartup: (status: GameStartup) => void;
   onStats: (stats: RailStats) => void;
   onGameOver: (score: number) => void;
 };
 
-export function RailCanvas({ paused, finished, isTouchPhone, onStats, onGameOver }: Props) {
+export function RailCanvas({ paused, finished, isTouchPhone, onStartup, onStats, onGameOver }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const station = useRef<Station | null>(null);
   const { bind } = useTouchPointers<number>({
@@ -76,7 +77,11 @@ export function RailCanvas({ paused, finished, isTouchPhone, onStats, onGameOver
   });
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
-    if (!ctx || paused || finished) return;
+    if (paused || finished) return;
+    if (!ctx) {
+      onStartup("error");
+      return;
+    }
     const game = station.current ??= createStation();
     let previous: number | undefined;
     let frame = 0;
@@ -92,13 +97,15 @@ export function RailCanvas({ paused, finished, isTouchPhone, onStats, onGameOver
       if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || !/^[123]$/.test(event.key)) return;
       toggleSwitch(game, Number(event.key) - 1);
     }
+    draw(ctx, game);
+    onStartup("ready");
     frame = requestAnimationFrame(tick);
     window.addEventListener("keydown", onKey);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("keydown", onKey);
     };
-  }, [paused, finished]);
+  }, [paused, finished, onStartup]);
 
   return (
     <>

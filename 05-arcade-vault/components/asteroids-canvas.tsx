@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { PlayerScreen } from "@/components/player-screen";
+import { PlayerScreen, type GameStartup } from "@/components/player-screen";
 import { TouchControlButton, TouchControls, useTouchPointers } from "@/components/touch-controls";
 import "./asteroids-gamepad.css";
 import type { GameSkin } from "@/lib/game-skins";
@@ -22,6 +22,7 @@ type Props = {
   skin: GameSkin;
   paused: boolean;
   finished: boolean;
+  onStartup: (status: GameStartup) => void;
   onStats: (stats: AsteroidsStats) => void;
   onGameOver: (score: number) => void;
 };
@@ -29,6 +30,7 @@ export function AsteroidsCanvas({
   skin,
   paused,
   finished,
+  onStartup,
   onStats,
   onGameOver,
 }: Props) {
@@ -65,6 +67,7 @@ export function AsteroidsCanvas({
       onGameOver: (score) => reportGameOver(score),
     }, readSkin());
     gameRef.current = game;
+    onStartup(game ? "ready" : "error");
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const updateMotion = () => game?.setReducedMotion(motion.matches);
     updateMotion();
@@ -74,7 +77,7 @@ export function AsteroidsCanvas({
       game?.dispose();
       gameRef.current = null;
     };
-  }, [onStats]);
+  }, [onStartup, onStats]);
   useEffect(() => {
     gameRef.current?.setSkin(skin);
   }, [skin]);
