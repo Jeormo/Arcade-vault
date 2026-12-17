@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
+import { PlayerScreen, type GameStartup } from "@/components/player-screen";
+import { TouchControlButton, TouchControls, useTouchPointers } from "@/components/touch-controls";
+import type { GameSkin } from "@/lib/game-skins";
 import {
   createSnakeGame,
   SNAKE_GRID,
@@ -27,74 +30,163 @@ const CONTROLS = [
   { key: "ArrowRight", symbol: "→", label: "Derecha", position: "row-start-2 col-start-3" },
 ] as const;
 
+const PALETTES = {
+  classic: {
+    board: "#091612",
+    checker: "#10241b",
+    head: "#b7ff82",
+    body: "#43dc81",
+    eyes: "#091612",
+    controlColor: "var(--color-green)",
+    controlBorder: "#39ff888c",
+  },
+  neon: {
+    board: "#0d102b",
+    checker: "#171a3d",
+    head: "#9cfaff",
+    body: "#2363a2",
+    eyes: "#0d102b",
+    controlColor: "var(--color-cyan)",
+    controlBorder: "#00f5ff99",
+  },
+  retro: {
+    board: "#b7c677",
+    checker: "#a7b96b",
+    head: "#192819",
+    body: "#344e28",
+    eyes: "#d5e78a",
+    controlColor: "#d5e78a",
+    controlBorder: "#a7b96ba6",
+  },
+} as const;
+
+function drawFruit(
+  context: CanvasRenderingContext2D,
+  fruit: NonNullable<ReturnType<typeof createSnakeGame>["state"]["fruit"]>,
+  atlas: HTMLImageElement | null,
+  skin: GameSkin,
+) {
+  const x = fruit.x * CELL + CELL / 2;
+  const y = fruit.y * CELL + CELL / 2;
+  if (skin === "retro") {
+    // Sprite de cuatro niveles con tallo y dos píxeles de brillo.
+    context.fillStyle = "#263a21";
+    context.fillRect(x + 1, y - 10, 4, 5);
+    context.fillRect(x - 6, y - 6, 12, 3);
+    context.fillRect(x - 9, y - 3, 18, 9);
+    context.fillRect(x - 6, y + 6, 12, 3);
+    context.fillStyle = "#d5e78a";
+    context.fillRect(x - 6, y - 2, 3, 3);
+    context.fillRect(x - 3, y - 4, 2, 2);
+    return;
+  }
+
+  if (skin === "neon") {
+    context.save();
+    context.shadowColor = "#ff67e4";
+    context.shadowBlur = 5;
+    context.strokeStyle = "#ff9cec";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(x, y, 10, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+
+  if (atlas) {
+    const [sourceX, sourceWidth] = FRUIT_CROPS[fruit.kind];
+    const scale = (CELL - 4) / Math.max(sourceWidth, FRUIT_HEIGHT);
+    const width = sourceWidth * scale;
+    const height = FRUIT_HEIGHT * scale;
+    context.drawImage(atlas, sourceX, FRUIT_ROW, sourceWidth, FRUIT_HEIGHT, x - width / 2, y - height / 2, width, height);
+  } else {
+    context.fillStyle = skin === "neon" ? "#ff9cec" : "#ff805d";
+    context.beginPath();
+    context.arc(x, y, 8, 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
 function draw(
   context: CanvasRenderingContext2D,
   { body, direction, fruit }: ReturnType<typeof createSnakeGame>["state"],
   atlas: HTMLImageElement | null,
+  skin: GameSkin,
 ) {
-  context.fillStyle = "#091612";
+  const palette = PALETTES[skin];
+  context.fillStyle = palette.board;
   context.fillRect(0, 0, SIZE, SIZE);
-  context.fillStyle = "#10241b";
+  context.fillStyle = palette.checker;
   for (let y = 0; y < SNAKE_GRID; y++) {
     for (let x = y % 2; x < SNAKE_GRID; x += 2) {
       context.fillRect(x * CELL, y * CELL, CELL, CELL);
     }
   }
 
-  if (fruit) {
-    const [sourceX, sourceWidth] = FRUIT_CROPS[fruit.kind];
-    const x = fruit.x * CELL + CELL / 2;
-    const y = fruit.y * CELL + CELL / 2;
-    if (atlas) {
-      const scale = (CELL - 4) / Math.max(sourceWidth, FRUIT_HEIGHT);
-      const width = sourceWidth * scale;
-      const height = FRUIT_HEIGHT * scale;
-      context.drawImage(atlas, sourceX, FRUIT_ROW, sourceWidth, FRUIT_HEIGHT, x - width / 2, y - height / 2, width, height);
-    } else {
-      context.fillStyle = "#ff805d";
-      context.beginPath();
-      context.arc(x, y, 8, 0, Math.PI * 2);
-      context.fill();
-    }
-  }
+  if (fruit) drawFruit(context, fruit, atlas, skin);
 
   body.forEach(({ x, y }, index) => {
-    context.fillStyle = index === 0 ? "#b7ff82" : "#43dc81";
-    context.fillRect(x * CELL + 2, y * CELL + 2, CELL - 4, CELL - 4);
+    const left = x * CELL + 2;
+    const top = y * CELL + 2;
+    context.fillStyle = index === 0 ? palette.head : palette.body;
+    context.fillRect(left, top, CELL - 4, CELL - 4);
+    if (skin === "neon" && index > 0) {
+      context.strokeStyle = "#6edffd";
+      context.lineWidth = 2;
+      context.strokeRect(left + 1, top + 1, CELL - 6, CELL - 6);
+    }
+    if (skin === "retro" && index > 0) {
+      context.fillStyle = "#7a924e";
+      context.fillRect(left + 6, top + 6, 8, 8);
+    }
   });
   const x = body[0].x * CELL + CELL / 2 + direction.x * 4;
   const y = body[0].y * CELL + CELL / 2 + direction.y * 4;
-  context.fillStyle = "#091612";
+  context.fillStyle = palette.eyes;
   for (const side of [-1, 1]) {
     context.fillRect(x + side * direction.y * 4 - 1, y + side * direction.x * 4 - 1, 3, 3);
   }
 }
 
-export function SnakeCanvas({ paused, finished, onStats, onGameOver }: {
+export function SnakeCanvas({ skin, paused, finished, onStartup, onStats, onGameOver }: {
+  skin: GameSkin;
   paused: boolean;
   finished: boolean;
+  onStartup: (status: GameStartup) => void;
   onStats: (stats: SnakeStats) => void;
   onGameOver: (score: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controlsRef = useRef<{
     turn: (direction: SnakeDirection) => void;
+    clearInput: () => void;
     setPaused: (paused: boolean) => void;
+    setSkin: (skin: GameSkin) => void;
   }>(null);
   const [started, setStarted] = useState(false);
   const reportGameOver = useEffectEvent(onGameOver);
+  const readSkin = useEffectEvent(() => skin);
+  const { bind } = useTouchPointers<SnakeDirection>({
+    disabled: paused || finished,
+    onTap: (direction) => controlsRef.current?.turn(direction),
+    onClear: () => controlsRef.current?.clearInput(),
+  });
 
   useEffect(() => {
     const context = canvasRef.current?.getContext("2d");
-    if (!context) return;
+    if (!context) {
+      onStartup("error");
+      return;
+    }
 
     const game = createSnakeGame(FRUIT_CROPS.length);
     const image = new Image();
     let atlas: HTMLImageElement | null = null;
     let timer: number | undefined;
     let isPaused = false;
+    let currentSkin = readSkin();
 
-    const render = () => draw(context, game.state, atlas);
+    const render = () => draw(context, game.state, atlas, currentSkin);
 
     function stop() {
       window.clearTimeout(timer);
@@ -127,6 +219,7 @@ export function SnakeCanvas({ paused, finished, onStats, onGameOver }: {
 
     function onKey(event: KeyboardEvent) {
       if (isPaused || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof HTMLSelectElement) return;
       const control = CONTROLS.find(({ key }) => key === event.key);
       if (!control) return;
       event.preventDefault();
@@ -140,10 +233,16 @@ export function SnakeCanvas({ paused, finished, onStats, onGameOver }: {
 
     controlsRef.current = {
       turn,
+      clearInput: game.clearInput,
       setPaused(paused) {
         isPaused = paused;
         if (paused) stop();
         else schedule();
+      },
+      setSkin(nextSkin) {
+        if (currentSkin === nextSkin) return;
+        currentSkin = nextSkin;
+        render();
       },
     };
 
@@ -153,47 +252,53 @@ export function SnakeCanvas({ paused, finished, onStats, onGameOver }: {
     };
     image.src = "/games/snake/fruits.png";
     render();
+    onStartup("ready");
     window.addEventListener("keydown", onKey);
-    window.addEventListener("blur", game.clearInput);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       stop();
       image.onload = null;
       controlsRef.current = null;
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("blur", game.clearInput);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [onStats]);
+  }, [onStartup, onStats]);
+
+  useEffect(() => {
+    controlsRef.current?.setSkin(skin);
+  }, [skin]);
 
   useEffect(() => {
     controlsRef.current?.setPaused(paused || finished);
   }, [paused, finished, onStats]);
 
   return (
-    <div className="flex flex-col items-center">
-      <div className="relative aspect-square w-full">
+    <>
+      <PlayerScreen size="square" paused={paused}>
         <canvas ref={canvasRef} width={SIZE} height={SIZE} className="block size-full" aria-label="Tablero de Snake" />
         {!started && !paused && (
           <p className="pointer-events-none absolute inset-x-0 bottom-[14%] mx-3 bg-screen/90 p-3 text-center font-bold text-ink">
-            Pulsa ↑, ↓ o → para empezar
+            Elige una dirección para empezar
           </p>
         )}
-      </div>
-      <div role="group" aria-label="Dirección de la serpiente" className="grid grid-cols-3 gap-1.5 p-3">
-        {CONTROLS.map(({ key, symbol, label, position }) => (
-          <button
-            key={key}
-            type="button"
-            aria-label={label}
-            disabled={paused || finished}
-            onClick={() => controlsRef.current?.turn(key)}
-            className={`size-11 touch-manipulation cursor-pointer rounded-md border border-green/55 bg-bg text-xl font-bold text-green hover:bg-green/15 active:bg-green/30 disabled:cursor-not-allowed disabled:opacity-50 ${position}`}
-          >
-            {symbol}
-          </button>
-        ))}
-      </div>
-    </div>
+      </PlayerScreen>
+      <TouchControls label="Dirección de la serpiente" paused={paused} finished={finished}>
+        <div
+          className="mx-auto grid w-fit grid-cols-3 gap-1.5"
+          style={{ "--game": PALETTES[skin].controlColor, "--game-dim": PALETTES[skin].controlBorder } as CSSProperties}
+        >
+          {CONTROLS.map(({ key, symbol, label, position }) => (
+            <TouchControlButton
+              key={key}
+              label={label}
+              {...bind(key)}
+              className={position}
+            >
+              {symbol}
+            </TouchControlButton>
+          ))}
+        </div>
+      </TouchControls>
+    </>
   );
 }

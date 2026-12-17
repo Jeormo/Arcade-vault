@@ -1,8 +1,15 @@
 import { useEffect, useEffectEvent, useRef } from "react";
+import { PlayerScreen, type GameStartup } from "@/components/player-screen";
+import { TouchControlButton, TouchControls, useTouchPointers } from "@/components/touch-controls";
 import { ARRIVAL_X, createStation, DESTINATIONS, PLATFORMS, SWITCHES, trainY, type RailStats, type Station } from "@/lib/games/cambio-de-agujas";
 
 const symbols = ["●", "▲", "■", "◆"];
 const colors = ["#61edff", "#ff849f", "#ffdc65", "#80ffae"];
+const switchMarkerClass = "absolute grid min-h-11 min-w-11 -translate-x-1/2 -translate-y-full place-items-center text-yellow";
+
+function toggleSwitch(station: Station | null, index: number) {
+  if (station) station.switches[index] = !station.switches[index];
+}
 
 function draw(ctx: CanvasRenderingContext2D, station: Station) {
   ctx.fillStyle = "#0a1620";
@@ -51,20 +58,30 @@ function draw(ctx: CanvasRenderingContext2D, station: Station) {
 type Props = {
   paused: boolean;
   finished: boolean;
+  isTouchPhone: boolean;
+  onStartup: (status: GameStartup) => void;
   onStats: (stats: RailStats) => void;
   onGameOver: (score: number) => void;
 };
 
-export function RailCanvas({ paused, finished, onStats, onGameOver }: Props) {
+export function RailCanvas({ paused, finished, isTouchPhone, onStartup, onStats, onGameOver }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const station = useRef<Station | null>(null);
+  const { bind } = useTouchPointers<number>({
+    disabled: paused || finished,
+    onTap: (index) => toggleSwitch(station.current, index),
+  });
   const report = useEffectEvent((stats: RailStats) => {
     onStats({ ...stats });
     if (stats.arrived === DESTINATIONS.length) onGameOver(stats.score);
   });
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
-    if (!ctx || paused || finished) return;
+    if (paused || finished) return;
+    if (!ctx) {
+      onStartup("error");
+      return;
+    }
     const game = station.current ??= createStation();
     let previous: number | undefined;
     let frame = 0;
@@ -78,29 +95,45 @@ export function RailCanvas({ paused, finished, onStats, onGameOver }: Props) {
     }
     function onKey(event: KeyboardEvent) {
       if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || !/^[123]$/.test(event.key)) return;
-      const index = Number(event.key) - 1;
-      game.switches[index] = !game.switches[index];
+      toggleSwitch(game, Number(event.key) - 1);
     }
+    draw(ctx, game);
+    onStartup("ready");
     frame = requestAnimationFrame(tick);
     window.addEventListener("keydown", onKey);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("keydown", onKey);
     };
-  }, [paused, finished]);
+  }, [paused, finished, onStartup]);
 
-  return <>
-    <canvas width={800} height={600} ref={canvas} aria-label="Estación con tres agujas y cuatro andenes identificados por símbolos" className="absolute inset-0 h-full w-full" />
-    {SWITCHES.map(([x, y], i) => (
-      <button key={i} type="button" disabled={paused || finished} aria-label={`Cambiar aguja ${i + 1}`}
-        className="absolute grid min-h-11 min-w-11 -translate-x-1/2 -translate-y-full cursor-pointer touch-manipulation place-items-center text-yellow"
-        style={{ left: `${x / 8}%`, top: `${y / 6}%` }}
-        onClick={() => {
-          const game = station.current;
-          if (game) game.switches[i] = !game.switches[i];
-        }}>
-        <span className="rounded-sm border border-yellow bg-bg px-2 font-arcade text-xs">{i + 1}</span>
-      </button>
-    ))}
-  </>;
+  return (
+    <>
+      <PlayerScreen paused={paused}>
+        <canvas width={800} height={600} ref={canvas} aria-label="Estación con tres agujas y cuatro andenes identificados por símbolos" className="absolute inset-0 h-full w-full" />
+        {SWITCHES.map(([x, y], index) => {
+          const position = { left: `${x / 8}%`, top: `${y / 6}%` };
+          const number = <span className="rounded-sm border border-yellow bg-bg px-2 font-arcade text-xs">{index + 1}</span>;
+          return isTouchPhone ? (
+            <span key={index} className={`pointer-events-none ${switchMarkerClass}`} style={position}>{number}</span>
+          ) : (
+            <button key={index} type="button" disabled={paused || finished} aria-label={`Cambiar aguja ${index + 1}`}
+              className={`cursor-pointer touch-manipulation ${switchMarkerClass}`} style={position}
+              onClick={() => toggleSwitch(station.current, index)}>
+              {number}
+            </button>
+          );
+        })}
+      </PlayerScreen>
+      <TouchControls label="Controles táctiles de Cambio de agujas" paused={paused} finished={finished}>
+        <div className="mx-auto grid max-w-md grid-cols-3 gap-1.5">
+          {SWITCHES.map((_, index) => (
+            <TouchControlButton key={index} label={`Cambiar aguja ${index + 1}`} {...bind(index)}>
+              {index + 1}
+            </TouchControlButton>
+          ))}
+        </div>
+      </TouchControls>
+    </>
+  );
 }

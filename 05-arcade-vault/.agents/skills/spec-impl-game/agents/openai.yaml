@@ -1,0 +1,5 @@
+interface:
+  display_name: "Spec Impl Game"
+  short_description: "Implementa juegos, completa skins y corrige la vista móvil"
+policy:
+  allow_implicit_invocation: false
