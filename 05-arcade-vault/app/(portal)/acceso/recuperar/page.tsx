@@ -5,7 +5,7 @@ export const metadata: Metadata = {
 };
 export default function PasswordRecoveryPage() {
   return (
-    <main className="grid min-h-[calc(100vh-70px)] animate-enter place-items-center px-4 py-10">
+    <main className="grid min-h-[calc(100vh-70px)] grid-cols-1 animate-enter place-items-center px-4 py-10">
       <PasswordRecoveryForm />
     </main>
   );

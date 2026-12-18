@@ -1,0 +1,24 @@
+project_id = "arcade-vault-local"
+
+[local_smtp]
+enabled = true
+port = 54324
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = [
+  "http://localhost:3000/acceso/confirmar",
+  "http://localhost:3000/acceso/nueva-contrasena",
+]
+
+[auth.email]
+enable_confirmations = true
+max_frequency = "1m"
+
+[auth.email.template.confirmation]
+subject = "Confirma tu cuenta de Arcade Vault"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Recupera tu acceso a Arcade Vault"
+content_path = "./supabase/templates/recovery.html"
