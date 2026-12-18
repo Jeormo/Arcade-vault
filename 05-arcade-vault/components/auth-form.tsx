@@ -2,7 +2,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import { authenticate, logout } from "@/app/(portal)/acceso/actions";
+import { authenticate, logout, type AuthResult } from "@/app/(portal)/acceso/actions";
+import { ResendConfirmationForm, startConfirmationCooldown } from "@/components/resend-confirmation-form";
+import { validateAccess } from "@/lib/auth-input";
+import { PasswordField } from "./password-field";
 export type AuthTab = "login" | "register";
 type Tab = AuthTab;
 const TABS: { id: Tab; label: string }[] = [
@@ -11,29 +14,35 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 const labelClass = "flex flex-col gap-2 text-sm font-bold text-muted";
 const inputClass =
-  "h-12 border-2 border-cyan/40 bg-bg px-3.5 font-body text-base text-ink outline-none transition-[box-shadow,border-color] duration-150 focus:border-cyan focus:shadow-[0_0_14px_#00f5ff99,inset_0_0_8px_#00f5ff33] focus-visible:outline-none";
+  "h-12 min-w-0 border-2 border-cyan/40 bg-bg px-3.5 font-body text-base text-ink outline-none transition-[box-shadow,border-color] duration-150 focus:border-cyan focus:shadow-[0_0_14px_#00f5ff99,inset_0_0_8px_#00f5ff33] focus-visible:outline-none";
 export function AuthForm({ initialTab = "login", passwordUpdated = false }: { initialTab?: AuthTab; passwordUpdated?: boolean }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [error, setError] = useState("");
+  const [result, setResult] = useState<AuthResult | null>(null);
   const [pending, startTransition] = useTransition();
   const isRegister = tab === "register";
   const selectTab = (next: Tab) => {
     setTab(next);
-    setError("");
+    setResult(null);
   };
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (pending) return;
     const formData = new FormData(e.currentTarget);
-    setError("");
-    startTransition(async () => setError(await authenticate(tab, formData)));
+    const problem = validateAccess(formData, isRegister);
+    if (problem) return setResult({ status: "error", message: problem });
+    setResult(null);
+    startTransition(async () => {
+      const response = await authenticate(tab, formData);
+      if (tab === "register" && response.status === "confirmation-pending") startConfirmationCooldown();
+      setResult(response);
+    });
   };
   const playAsGuest = () => {
-    setError("");
+    setResult(null);
     startTransition(async () => {
       const message = await logout();
-      if (message) setError(message);
+      if (message) setResult({ status: "error", message });
       else {
         router.push("/biblioteca");
         router.refresh();
@@ -41,8 +50,8 @@ export function AuthForm({ initialTab = "login", passwordUpdated = false }: { in
     });
   };
   return (
-    <div className="flex w-[min(430px,100%)] flex-col gap-5.5 border-2 border-cyan/53 bg-[#0d0d16f2] px-6.5 py-8 shadow-[0_0_30px_#00f5ff33,inset_0_0_24px_#00f5ff11]">
-      <h1 className="m-0 animate-[flicker_5s_infinite] text-center motion-reduce:animate-none motion-reduce:[text-shadow:0_0_6px_#00f5ff,0_0_18px_#00f5ff,0_0_42px_#00f5ff,3px_3px_0_#ff006e] font-arcade text-xl font-normal text-ink">
+    <div className="flex w-[min(430px,100%)] flex-col gap-5.5 border-2 border-cyan/53 bg-[#0d0d16f2] px-4 py-6 sm:px-6.5 sm:py-8 shadow-[0_0_30px_#00f5ff33,inset_0_0_24px_#00f5ff11]">
+      <h1 className="m-0 animate-[flicker_5s_infinite] text-center motion-reduce:animate-none motion-reduce:[text-shadow:0_0_6px_#00f5ff,0_0_18px_#00f5ff,0_0_42px_#00f5ff,3px_3px_0_#ff006e] font-arcade text-base sm:text-xl font-normal text-ink">
         ARCADE VAULT
       </h1>
       <div
@@ -57,6 +66,15 @@ export function AuthForm({ initialTab = "login", passwordUpdated = false }: { in
               key={t.id}
               type="button"
               role="tab"
+              id={t.id}
+              tabIndex={active ? 0 : -1}
+              onKeyDown={(event) => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const next = event.key === "Home" ? "login" : event.key === "End" ? "register" : isRegister ? "login" : "register";
+                selectTab(next);
+                document.getElementById(next)?.focus();
+              }}
               aria-selected={active}
               aria-controls="auth-form"
               disabled={pending}
@@ -70,9 +88,15 @@ export function AuthForm({ initialTab = "login", passwordUpdated = false }: { in
           );
         })}
       </div>
-      <form
+      {result?.status === "confirmation-pending" ? (
+        <div id="auth-form" role="tabpanel" aria-labelledby={tab} className="flex flex-col gap-4">
+          <p role="status" className="text-sm font-bold text-yellow">{result.message}</p>
+          <ResendConfirmationForm email={result.email} />
+        </div>
+      ) : <form
         id="auth-form"
-        role="tabpanel"
+        role="tabpanel" aria-labelledby={tab}
+        aria-busy={pending}
         noValidate
         onSubmit={handleSubmit}
         className="flex flex-col gap-4"
@@ -101,20 +125,14 @@ export function AuthForm({ initialTab = "login", passwordUpdated = false }: { in
             className={inputClass}
           />
         </label>
-        <label className={labelClass}>
-          Contraseña
-          <input
-            type="password"
-            name="password"
-            required
-            placeholder="••••••••"
-            autoComplete={isRegister ? "new-password" : "current-password"}
-            className={inputClass}
-          />
-        </label>
-        {error && (
-          <p role="alert" className="m-0 text-sm font-bold text-magenta">
-            {error}
+        <PasswordField key={tab} label="Contraseña" current={!isRegister} />
+        {isRegister && <PasswordField label="Confirma la contraseña" confirmation />}
+        {result && (
+          <p
+            role="alert"
+            className="m-0 text-sm font-bold text-magenta"
+          >
+            {result.message}
           </p>
         )}
         <button
@@ -122,13 +140,13 @@ export function AuthForm({ initialTab = "login", passwordUpdated = false }: { in
           disabled={pending}
           className="mt-1 cursor-pointer border-2 border-yellow bg-transparent p-4 font-arcade text-[11px] text-yellow shadow-[0_0_12px_#f5ff0055] hover:bg-yellow hover:text-bg active:translate-y-0.5 active:scale-96"
         >
-          {pending ? "ESPERA…" : isRegister ? "CREAR CUENTA" : "ENTRAR"}
+          <span role="status">{pending ? "ESPERA…" : isRegister ? "CREAR CUENTA" : "ENTRAR"}</span>
         </button>
-      </form>
+      </form>}
       {!isRegister && (
         <Link
           href="/acceso/recuperar"
-          className="self-center text-sm text-cyan underline hover:text-yellow"
+          className="self-center py-3 text-sm text-cyan underline hover:text-yellow"
         >
           Olvidé mi contraseña
         </Link>
@@ -138,7 +156,7 @@ export function AuthForm({ initialTab = "login", passwordUpdated = false }: { in
           type="button"
           onClick={playAsGuest}
           disabled={pending}
-          className="cursor-pointer border-0 bg-transparent p-0 font-arcade text-[9px] leading-[1.8] text-magenta hover:text-yellow"
+          className="cursor-pointer min-h-11 border-0 bg-transparent p-0 font-arcade text-[9px] leading-[1.8] text-magenta hover:text-yellow"
         >
           JUGAR COMO INVITADO
         </button>
